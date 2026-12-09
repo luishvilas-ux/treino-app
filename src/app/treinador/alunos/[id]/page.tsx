@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, Cake, Target } from "lucide-react";
+import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, TrendingUp, Cake, Target } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -160,8 +160,11 @@ async function StudentDetail({
           </Card>
 
           <Card>
-            <CardHeader>
+            <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>Últimos treinos</CardTitle>
+              <Link href={`/treinador/alunos/${id}/cargas`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <TrendingUp /> Evolução de cargas
+              </Link>
             </CardHeader>
             {logs && logs.length > 0 ? (
               <ul className="divide-y divide-zinc-100">
