@@ -6,7 +6,7 @@ import { Loader2, Search } from "lucide-react";
 import { fieldValue, type ActionState } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import type { Exercise } from "@/lib/database.types";
-import { getYouTubeId, MUSCLE_GROUPS } from "@/lib/utils";
+import { getYouTubeId, MUSCLE_GROUPS, youtubeEmbedUrl } from "@/lib/utils";
 import { youtubeSearchUrl } from "@/lib/exercise-catalog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
@@ -125,7 +125,7 @@ function ExerciseFields({
           <div className="overflow-hidden rounded-lg border border-zinc-200">
             <iframe
               className="aspect-video w-full"
-              src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+              src={youtubeEmbedUrl(videoId)}
               title="Pré-visualização do vídeo"
               allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
               allowFullScreen

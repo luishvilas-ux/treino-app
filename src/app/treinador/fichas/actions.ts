@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { isTechniqueCode } from "@/lib/techniques";
 import { requireTrainer } from "@/lib/dal";
 import { dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
 import { formToObject, optionalDate, optionalNumber, optionalText, requiredNumber, uuid } from "@/lib/validation/common";
@@ -277,7 +278,7 @@ export async function addExercisesToSession(sessionId: string, exerciseIds: stri
   return { success: ids.length === 1 ? "Exercício adicionado." : `${ids.length} exercícios adicionados.` };
 }
 
-const SE_FIELDS = ["sets", "reps_min", "reps_max", "rest_seconds", "suggested_load_kg", "notes"] as const;
+const SE_FIELDS = ["sets", "reps_min", "reps_max", "rest_seconds", "suggested_load_kg", "notes", "technique"] as const;
 
 const sessionExerciseSchema = z
   .object({
@@ -287,6 +288,10 @@ const sessionExerciseSchema = z
     rest_seconds: requiredNumber({ min: 0, max: 900, int: true, label: "Descanso" }),
     suggested_load_kg: optionalNumber({ min: 0, max: 1000, label: "Carga" }),
     notes: optionalText(500, "Observações"),
+    technique: z
+      .string()
+      .optional()
+      .transform((v) => (v && isTechniqueCode(v) ? v : null)),
   })
   .refine((d) => d.reps_max === null || d.reps_max >= d.reps_min, {
     message: "O máximo precisa ser maior ou igual ao mínimo.",

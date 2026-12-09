@@ -178,6 +178,7 @@ export type Database = {
           rest_seconds: number;
           suggested_load_kg: number | null;
           notes: string | null;
+          technique: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -192,6 +193,7 @@ export type Database = {
           rest_seconds?: number;
           suggested_load_kg?: number | null;
           notes?: string | null;
+          technique?: string | null;
         };
         Update: {
           position?: number;
@@ -201,6 +203,7 @@ export type Database = {
           rest_seconds?: number;
           suggested_load_kg?: number | null;
           notes?: string | null;
+          technique?: string | null;
         };
         Relationships: [
           {

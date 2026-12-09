@@ -3,12 +3,15 @@ import type { MUSCLE_GROUPS } from "@/lib/utils";
 /**
  * Banco de exercícios pronto. O treinador escolhe quais importar para a
  * própria biblioteca (onde pode editar, arquivar e adicionar vídeo).
- * Os vídeos não vêm prontos: cada treinador escolhe o vídeo que prefere.
+ * Os vídeos (quando há) são animações curtas, sem áudio, só com a execução;
+ * o treinador pode trocar por outro a qualquer momento.
  */
 export type CatalogExercise = {
   name: string;
   muscle_group: (typeof MUSCLE_GROUPS)[number];
   tips: string;
+  /** Vídeo curto, sem áudio, só com a execução (YouTube). */
+  video?: string;
 };
 
 export const EXERCISE_CATALOG: CatalogExercise[] = [

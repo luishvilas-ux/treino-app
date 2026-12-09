@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import { Check, ChevronDown, Download, Loader2, Search } from "lucide-react";
+import { Check, ChevronDown, Download, Film, Loader2, Search } from "lucide-react";
 import { EXERCISE_CATALOG, normalizeName } from "@/lib/exercise-catalog";
 import type { ActionState } from "@/lib/action-state";
 import { MUSCLE_GROUPS, cn } from "@/lib/utils";
@@ -11,7 +11,8 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FormMessage } from "@/components/ui/form-message";
-import { importCatalogExercises } from "../actions";
+import { importCatalogExercises, syncCatalogVideos } from "../actions";
+import { VideoButton } from "@/components/workout/video-button";
 
 export function CatalogPicker({ owned }: { owned: string[] }) {
   const ownedSet = useMemo(() => new Set(owned), [owned]);
@@ -54,6 +55,14 @@ export function CatalogPicker({ owned }: { owned: string[] }) {
       return next;
     });
 
+  const withVideo = EXERCISE_CATALOG.filter((e) => e.video).length;
+  const ownedWithVideo = EXERCISE_CATALOG.some((e) => e.video && isOwned(e.name));
+
+  function syncVideos() {
+    setResult({});
+    startTransition(async () => setResult(await syncCatalogVideos()));
+  }
+
   const available = EXERCISE_CATALOG.filter((e) => !isOwned(e.name)).map((e) => e.name);
   const count = selected.size;
 
@@ -85,6 +94,17 @@ export function CatalogPicker({ owned }: { owned: string[] }) {
           </Button>
         )}
       </div>
+
+      {ownedWithVideo && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-900">
+          <span className="flex items-center gap-2">
+            <Film className="size-4 shrink-0" /> {withVideo} exercícios do banco têm vídeo de execução (curto, sem áudio).
+          </span>
+          <Button size="sm" variant="outline" onClick={syncVideos} disabled={pending}>
+            Colocar vídeos nos que já importei
+          </Button>
+        </div>
+      )}
 
       <FormMessage state={result} />
       {result.success && (
@@ -156,6 +176,7 @@ export function CatalogPicker({ owned }: { owned: string[] }) {
                           </span>
                           <span className="mt-0.5 block text-sm text-zinc-500">{e.tips}</span>
                         </span>
+                        {e.video && <VideoButton url={e.video} title={e.name} className="shrink-0" />}
                       </label>
                     </li>
                   );

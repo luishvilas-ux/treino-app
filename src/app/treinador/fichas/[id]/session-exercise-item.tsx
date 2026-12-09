@@ -12,17 +12,20 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { moveSessionExercise, removeSessionExercise, updateSessionExercise } from "../actions";
 import type { BuilderExercise } from "./types";
+import { getTechnique, TECHNIQUE_CODES, TECHNIQUES, type GroupInfo } from "@/lib/techniques";
 
 const REST_PRESETS = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 240, 300];
 
 export function SessionExerciseItem({
   item,
   index,
+  group,
   isFirst,
   isLast,
 }: {
   item: BuilderExercise;
   index: number;
+  group?: GroupInfo | null;
   isFirst: boolean;
   isLast: boolean;
 }) {
@@ -38,15 +41,24 @@ export function SessionExerciseItem({
     });
 
   const name = item.exercise?.name ?? "Exercício removido";
+  const technique = getTechnique(item.technique);
 
   return (
     <li
       className={cn(
         "rounded-lg border bg-white transition-shadow",
         editing ? "border-brand-600 shadow-sm ring-2 ring-brand-600/10" : "border-zinc-200",
+        group && "border-l-4 border-l-violet-500",
+        group && !group.isLast && "-mb-1",
         pending && "opacity-60",
       )}
     >
+      {group && (
+        <p className="px-3 pt-2 text-[11px] font-semibold tracking-wide text-violet-700 uppercase">
+          {group.label} · {group.index} de {group.size}
+          {!group.isLast && " → sem descanso, vá para o próximo"}
+        </p>
+      )}
       <div className="flex items-start gap-3 p-3">
         <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white tabular-nums">
           {index + 1}
@@ -58,8 +70,13 @@ export function SessionExerciseItem({
             {item.exercise?.video_url && <PlayCircle className="ml-1 inline size-3.5 text-zinc-400" aria-label="Tem vídeo" />}
           </p>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {technique && !(technique.group && group) && <Badge tone="technique">{technique.label}</Badge>}
             <Badge tone="info">{item.sets} × {formatReps(item.reps_min, item.reps_max)}</Badge>
-            <Badge>Desc. {formatRest(item.rest_seconds)}</Badge>
+            {group && !group.isLast ? (
+              <Badge>Sem descanso</Badge>
+            ) : (
+              <Badge>Desc. {formatRest(item.rest_seconds)}</Badge>
+            )}
             {item.suggested_load_kg !== null && <Badge>{formatKg(item.suggested_load_kg)}</Badge>}
             {item.exercise && <Badge className="bg-transparent text-zinc-500">{item.exercise.muscle_group}</Badge>}
             {item.exercise?.is_archived && <Badge tone="warning">Arquivado</Badge>}
@@ -169,13 +186,14 @@ function PrescriptionForm({ item, onDone }: { item: BuilderExercise; onDone: () 
           />
         </Field>
       </div>
+      <TechniqueField item={item} state={state} />
       <Field label="Observações" htmlFor={`notes-${item.id}`} error={fe.notes}>
         <Textarea
           id={`notes-${item.id}`}
           name="notes"
           rows={2}
           defaultValue={fieldValue(state, "notes", item.notes)}
-          placeholder="Ex.: cadência 3-0-1, drop-set na última série, pegada supinada..."
+          placeholder="Ex.: cadência 3-0-1, pegada supinada, drop-set só na última série..."
         />
       </Field>
       <div className="flex justify-end gap-2">
@@ -185,5 +203,35 @@ function PrescriptionForm({ item, onDone }: { item: BuilderExercise; onDone: () 
         <SubmitButton pendingText="Salvando...">Salvar</SubmitButton>
       </div>
     </form>
+  );
+}
+
+function TechniqueField({ item, state }: { item: BuilderExercise; state: ActionState }) {
+  const [code, setCode] = useState<string>(String(fieldValue(state, "technique", item.technique ?? "")));
+  const t = getTechnique(code);
+  return (
+    <Field
+      label="Técnica (variável de treino)"
+      htmlFor={`tech-${item.id}`}
+      hint={t ? t.hint : "Opcional. Bi-set/tri-set juntam este exercício com os próximos da lista."}
+    >
+      <Select id={`tech-${item.id}`} name="technique" value={code} onChange={(e) => setCode(e.target.value)}>
+        <option value="">Nenhuma (série normal)</option>
+        <optgroup label="Agrupar com os próximos">
+          {TECHNIQUE_CODES.filter((c) => "group" in TECHNIQUES[c]).map((c) => (
+            <option key={c} value={c}>
+              {TECHNIQUES[c].label}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Método da série">
+          {TECHNIQUE_CODES.filter((c) => !("group" in TECHNIQUES[c])).map((c) => (
+            <option key={c} value={c}>
+              {TECHNIQUES[c].label}
+            </option>
+          ))}
+        </optgroup>
+      </Select>
+    </Field>
   );
 }

@@ -159,6 +159,7 @@ export async function generatePlanWithAI(_prev: ActionState, formData: FormData)
           reps_max: reps_max && reps_max > reps_min ? reps_max : null,
           rest_seconds: clamp(e.rest_seconds, 0, 900),
           notes: e.notes?.trim().slice(0, 500) || null,
+          technique: e.technique ?? null,
         },
       ];
     }),

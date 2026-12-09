@@ -16,6 +16,8 @@ import { VideoButton } from "@/components/workout/video-button";
 import { useFormAction } from "@/lib/use-form-action";
 import { fieldValue } from "@/lib/action-state";
 import { cn, formatKg, formatReps, formatRest } from "@/lib/utils";
+import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout/technique-info";
+import type { GroupInfo } from "@/lib/techniques";
 
 export type LoggerExercise = {
   id: string;
@@ -24,6 +26,9 @@ export type LoggerExercise = {
   videoUrl: string | null;
   tips: string | null;
   notes: string | null;
+  technique: string | null;
+  /** Bi-set/tri-set: posição no grupo. Sem descanso até o último do grupo. */
+  group: GroupInfo | null;
   sets: number;
   repsMin: number;
   repsMax: number | null;
@@ -203,7 +208,8 @@ export function WorkoutLogger({
     };
     updateSet(ex.id, index, next);
     persist(ex.id, index, next);
-    if (completing && ex.restSeconds > 0) {
+    const chained = ex.group && !ex.group.isLast;
+    if (completing && ex.restSeconds > 0 && !chained) {
       beeped.current = false;
       setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds, label: ex.name });
     }
@@ -260,7 +266,8 @@ export function WorkoutLogger({
         const list = sets[ex.id];
         const allDone = list.every((s) => s.completed);
         return (
-          <Card key={ex.id} className={cn("overflow-hidden", allDone && "ring-2 ring-brand-500/40")}>
+          <Card key={ex.id} className={cn("overflow-hidden", groupCardClass(ex.group), allDone && "ring-2 ring-brand-500/40")}>
+            <GroupBanner group={ex.group} className="px-4 pt-3" />
             <div className="flex items-start justify-between gap-3 p-4 pb-2">
               <div className="min-w-0">
                 <p className="text-xs font-medium text-zinc-500">
@@ -272,7 +279,8 @@ export function WorkoutLogger({
                     {ex.sets} × {formatReps(ex.repsMin, ex.repsMax)}
                   </Badge>
                   <Badge>
-                    <Timer className="size-3" /> {formatRest(ex.restSeconds)}
+                    <Timer className="size-3" />{" "}
+                    {ex.group && !ex.group.isLast ? "Sem descanso" : formatRest(ex.restSeconds)}
                   </Badge>
                   {ex.suggestedLoad !== null && <Badge tone="info">Sugerido {formatKg(ex.suggestedLoad)}</Badge>}
                 </div>
@@ -282,6 +290,7 @@ export function WorkoutLogger({
                     {ex.lastLoad.reps ? ` × ${ex.lastLoad.reps}` : ""}
                   </p>
                 )}
+                <TechniqueHint technique={ex.technique} group={ex.group} className="mt-2" />
                 {ex.notes && <p className="mt-1 text-sm text-zinc-600">{ex.notes}</p>}
               </div>
               {(ex.videoUrl || ex.tips) && <VideoButton url={ex.videoUrl} title={ex.name} tips={ex.tips} />}

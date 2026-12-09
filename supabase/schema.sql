@@ -162,6 +162,7 @@ create table if not exists public.session_exercises (
   rest_seconds       integer not null default 60 check (rest_seconds between 0 and 900),
   suggested_load_kg  numeric(6,2)     check (suggested_load_kg >= 0),
   notes              text,                                     -- ex.: 'cadência 3-0-1'
+  technique          text check (technique is null or length(technique) <= 40), -- 'biset', 'drop_set'... (ver 002_tecnicas.sql)
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now(),
 
@@ -918,9 +919,9 @@ begin
 
     insert into public.session_exercises
       (session_id, exercise_id, position, sets, reps_min, reps_max,
-       rest_seconds, suggested_load_kg, notes)
+       rest_seconds, suggested_load_kg, notes, technique)
     select v_new_sess, exercise_id, position, sets, reps_min, reps_max,
-           rest_seconds, suggested_load_kg, notes
+           rest_seconds, suggested_load_kg, notes, technique
       from public.session_exercises
      where session_id = v_session.id;
   end loop;

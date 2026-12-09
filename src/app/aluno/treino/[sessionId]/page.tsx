@@ -11,7 +11,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { VideoButton } from "@/components/workout/video-button";
-import { formatKg, formatReps, formatRest, plural } from "@/lib/utils";
+import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout/technique-info";
+import { computeGroups } from "@/lib/techniques";
+import { cn, formatKg, formatReps, formatRest, plural } from "@/lib/utils";
 import { quickCompleteWorkout, startWorkout } from "../../actions";
 
 export const metadata: Metadata = { title: "Treino" };
@@ -36,6 +38,7 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
     session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[],
   );
   const totalSets = session.exercises.reduce((n, e) => n + e.sets, 0);
+  const groups = computeGroups(session.exercises);
 
   return (
     <>
@@ -55,9 +58,11 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
         {session.exercises.map((item, i) => {
           const ex = item.exercise;
           const last = ex ? lastLoads.get(ex.id) : undefined;
+          const group = groups[i];
           return (
-            <li key={item.id}>
-              <Card className="p-4">
+            <li key={item.id} className={group && !group.isLast ? "-mb-1.5" : undefined}>
+              <Card className={cn("p-4", groupCardClass(group))}>
+                <GroupBanner group={group} className="mb-2" />
                 <div className="flex items-start gap-3">
                   <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white">
                     {i + 1}
@@ -68,7 +73,11 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
                       <Badge tone="info">
                         {item.sets} × {formatReps(item.reps_min, item.reps_max)}
                       </Badge>
-                      <Badge>Descanso {formatRest(item.rest_seconds)}</Badge>
+                      {group && !group.isLast ? (
+                        <Badge>Sem descanso</Badge>
+                      ) : (
+                        <Badge>Descanso {formatRest(item.rest_seconds)}</Badge>
+                      )}
                       {item.suggested_load_kg !== null && <Badge>Sugerido {formatKg(item.suggested_load_kg)}</Badge>}
                     </div>
                     {last && (
@@ -77,6 +86,7 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
                         {last.reps_done ? ` × ${last.reps_done}` : ""}
                       </p>
                     )}
+                    <TechniqueHint technique={item.technique} group={group} className="mt-2" />
                     {item.notes && <p className="mt-1 text-sm text-zinc-500 italic">{item.notes}</p>}
                     {ex && <VideoButton url={ex.video_url} title={ex.name} tips={ex.execution_tips} className="mt-2" />}
                   </div>

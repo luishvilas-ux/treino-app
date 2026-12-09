@@ -7,6 +7,7 @@ import { getLastLoads, getSessionWithExercises } from "@/lib/student-data";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { computeGroups } from "@/lib/techniques";
 import { WorkoutLogger, type LoggerExercise } from "./workout-logger";
 
 export const metadata: Metadata = { title: "Treinando" };
@@ -53,7 +54,8 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
     getLastLoads(supabase, profile.id, session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[]),
   ]);
 
-  const exercises: LoggerExercise[] = session.exercises.map((item) => {
+  const groups = computeGroups(session.exercises);
+  const exercises: LoggerExercise[] = session.exercises.map((item, index) => {
     const last = item.exercise ? lastLoads.get(item.exercise.id) : undefined;
     const saved = (savedSets ?? []).filter((s) => s.session_exercise_id === item.id);
     const setCount = Math.max(item.sets, ...saved.map((s) => s.set_number));
@@ -64,6 +66,8 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       videoUrl: item.exercise?.video_url ?? null,
       tips: item.exercise?.execution_tips ?? null,
       notes: item.notes,
+      technique: item.technique,
+      group: groups[index],
       sets: item.sets,
       repsMin: item.reps_min,
       repsMax: item.reps_max,

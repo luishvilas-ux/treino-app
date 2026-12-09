@@ -13,6 +13,7 @@ import { FormMessage } from "@/components/ui/form-message";
 import { addSession, deleteSession, moveSession, updateSession } from "../actions";
 import { ExercisePicker } from "./exercise-picker";
 import { SessionExerciseItem } from "./session-exercise-item";
+import { computeGroups } from "@/lib/techniques";
 import type { BuilderSession, LibraryExercise } from "./types";
 
 export function PlanBuilder({
@@ -129,6 +130,7 @@ function SessionPanel({
     });
 
   const totalSets = session.exercises.reduce((n, e) => n + e.sets, 0);
+  const groups = computeGroups(session.exercises);
 
   return (
     <section className="rounded-xl border border-zinc-200 bg-white shadow-xs" aria-label={session.name}>
@@ -199,6 +201,7 @@ function SessionPanel({
                 key={item.id}
                 item={item}
                 index={index}
+                group={groups[index]}
                 isFirst={index === 0}
                 isLast={index === session.exercises.length - 1}
               />

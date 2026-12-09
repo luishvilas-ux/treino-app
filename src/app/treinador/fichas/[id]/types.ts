@@ -2,7 +2,7 @@ import type { Exercise, SessionExercise, WorkoutSession } from "@/lib/database.t
 
 export type BuilderExercise = Pick<
   SessionExercise,
-  "id" | "position" | "sets" | "reps_min" | "reps_max" | "rest_seconds" | "suggested_load_kg" | "notes"
+  "id" | "position" | "sets" | "reps_min" | "reps_max" | "rest_seconds" | "suggested_load_kg" | "notes" | "technique"
 > & {
   exercise: Pick<Exercise, "id" | "name" | "muscle_group" | "video_url" | "is_archived"> | null;
 };

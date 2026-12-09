@@ -25,7 +25,7 @@ export async function getSessionWithExercises(supabase: Supabase, sessionId: str
     .select(
       `id, name, description,
        plan:workout_plans(id, name),
-       exercises:session_exercises(id, position, sets, reps_min, reps_max, rest_seconds, suggested_load_kg, notes,
+       exercises:session_exercises(id, position, sets, reps_min, reps_max, rest_seconds, suggested_load_kg, notes, technique,
          exercise:exercises(id, name, muscle_group, video_url, execution_tips))`,
     )
     .eq("id", sessionId)

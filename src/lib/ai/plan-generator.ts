@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { MUSCLE_GROUPS } from "@/lib/utils";
+import { TECHNIQUE_CODES, TECHNIQUES } from "@/lib/techniques";
 
 /*
  * Geração de fichas por IA (Claude). A IA devolve um JSON estruturado; quem
@@ -36,6 +37,10 @@ const GeneratedExercise = z.object({
   reps_min: z.number(),
   reps_max: z.number().nullable().describe("null quando o número de repetições é fixo."),
   rest_seconds: z.number(),
+  technique: z
+    .enum(TECHNIQUE_CODES)
+    .nullable()
+    .describe("Técnica de treinamento deste exercício, ou null para série tradicional (o mais comum)."),
   notes: z.string().nullable().describe("Observação curta (cadência, técnica, cuidado). null se não houver."),
 });
 
@@ -75,7 +80,10 @@ Regras:
 - Prefira exercícios da biblioteca do treinador, referenciando o código (ex.: "E3") em library_ref.
 - Séries entre 1 e 10, repetições entre 1 e 50, descanso entre 0 e 300 segundos.
 - Nomeie as sessões "Treino A", "Treino B", etc.
-- Não sugira carga em kg: o treinador define depois.`;
+- Não sugira carga em kg: o treinador define depois.
+- Técnicas ("technique") são opcionais: use só quando fizer sentido para o objetivo e o nível (raramente para iniciantes). Códigos:
+${TECHNIQUE_CODES.map((c) => `  - ${c}: ${TECHNIQUES[c].label} — ${TECHNIQUES[c].hint}`).join("\n")}
+- biset/triset/serie_gigante vão SÓ no primeiro exercício do grupo; os 1/2/3 exercícios seguintes da lista entram no grupo automaticamente (deixe technique null neles). O descanso do grupo é o do último exercício.`;
 
 function buildPrompt(req: PlanRequest) {
   const lines = [

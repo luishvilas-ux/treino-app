@@ -150,3 +150,18 @@ export function deadlineLabel(days: number) {
   if (days === -1) return "venceu ontem";
   return `venceu há ${-days} dias`;
 }
+
+/** Player do YouTube para exercícios: sem som, toca sozinho e repete (só a execução). */
+export function youtubeEmbedUrl(videoId: string) {
+  const params = new URLSearchParams({
+    autoplay: "1",
+    mute: "1",
+    loop: "1",
+    playlist: videoId, // necessário para o loop funcionar
+    playsinline: "1",
+    rel: "0",
+    controls: "1",
+    modestbranding: "1",
+  });
+  return `https://www.youtube-nocookie.com/embed/${videoId}?${params}`;
+}

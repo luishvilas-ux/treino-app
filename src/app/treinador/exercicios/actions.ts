@@ -112,6 +112,7 @@ export async function importCatalogExercises(names: string[]): Promise<ActionSta
         name: e.name,
         muscle_group: e.muscle_group,
         execution_tips: e.tips,
+        video_url: e.video ?? null,
       })),
     );
     if (error) return { error: dbErrorMessage(error) };
@@ -136,4 +137,25 @@ export async function importCatalogExercises(names: string[]): Promise<ActionSta
       skipped ? ` ${skipped} já existia${skipped === 1 ? "" : "m"}.` : ""
     }`,
   };
+}
+
+/** Coloca o vídeo do banco nos exercícios da biblioteca que estão sem vídeo. */
+export async function syncCatalogVideos(): Promise<ActionState> {
+  const { supabase } = await requireTrainer();
+  const videos = new Map(EXERCISE_CATALOG.filter((e) => e.video).map((e) => [normalizeName(e.name), e.video!]));
+  const { data, error } = await supabase.from("exercises").select("id, name").is("video_url", null);
+  if (error) return { error: dbErrorMessage(error) };
+
+  const updates = (data ?? []).flatMap((e) => {
+    const video = videos.get(normalizeName(e.name));
+    return video ? [{ id: e.id, video }] : [];
+  });
+  for (const u of updates) {
+    const { error: upError } = await supabase.from("exercises").update({ video_url: u.video }).eq("id", u.id);
+    if (upError) return { error: dbErrorMessage(upError) };
+  }
+
+  revalidate();
+  if (!updates.length) return { success: "Nenhum exercício da sua biblioteca estava sem vídeo do banco." };
+  return { success: `Vídeo adicionado em ${updates.length} ${updates.length === 1 ? "exercício" : "exercícios"}.` };
 }

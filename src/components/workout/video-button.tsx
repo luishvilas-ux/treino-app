@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { PlayCircle } from "lucide-react";
-import { getYouTubeId } from "@/lib/utils";
+import { getYouTubeId, youtubeEmbedUrl } from "@/lib/utils";
 import { Modal } from "@/components/ui/modal";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +41,7 @@ export function VideoButton({
             <div className="overflow-hidden rounded-lg bg-black">
               <iframe
                 className="aspect-video w-full"
-                src={`https://www.youtube-nocookie.com/embed/${videoId}?rel=0&playsinline=1`}
+                src={youtubeEmbedUrl(videoId)}
                 title={`Vídeo: ${title}`}
                 allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen

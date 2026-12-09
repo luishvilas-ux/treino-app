@@ -40,7 +40,7 @@ async function PlanLoader({
         `id, name, description, is_active, start_date, end_date,
          student:profiles!workout_plans_student_id_fkey(id, full_name, goal, notes),
          sessions:workout_sessions(id, name, description, position,
-           exercises:session_exercises(id, position, sets, reps_min, reps_max, rest_seconds, suggested_load_kg, notes,
+           exercises:session_exercises(id, position, sets, reps_min, reps_max, rest_seconds, suggested_load_kg, notes, technique,
              exercise:exercises(id, name, muscle_group, video_url, is_archived)))`,
       )
       .eq("id", id)
