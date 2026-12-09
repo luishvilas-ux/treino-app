@@ -14,6 +14,13 @@ import { MUSCLE_GROUPS } from "@/lib/utils";
 
 export const AI_MODEL = "claude-opus-5-5";
 
+/** Atalhos do painel da Anthropic (créditos e chaves) e da Vercel. */
+export const AI_LINKS = {
+  billing: "https://console.anthropic.com/settings/billing",
+  keys: "https://console.anthropic.com/settings/keys",
+  vercel: "https://vercel.com/dashboard",
+} as const;
+
 export function isAiConfigured() {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }

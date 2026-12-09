@@ -2,13 +2,16 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Sparkles } from "lucide-react";
+import { CreditCard, Sparkles } from "lucide-react";
 import { fieldValue } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { generatePlanWithAI } from "../ai-actions";
+
+// Mesmo endereço de AI_LINKS.billing (o arquivo de lá é só do servidor).
+const BILLING_URL = "https://console.anthropic.com/settings/billing";
 
 type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null };
 
@@ -131,6 +134,14 @@ export function AiPlanForm({
         <Sparkles /> Gerar ficha
       </SubmitButton>
       <PendingHint />
+      <a
+        href={BILLING_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mx-auto inline-flex items-center gap-1.5 text-sm text-brand-700 hover:underline"
+      >
+        <CreditCard className="size-4" /> Ver saldo / colocar créditos da IA
+      </a>
     </form>
   );
 }
