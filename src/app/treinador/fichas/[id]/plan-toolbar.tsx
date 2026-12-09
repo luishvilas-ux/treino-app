@@ -15,13 +15,24 @@ import { deletePlan, duplicatePlan, setPlanActive, updatePlan } from "../actions
 import { PlanForm } from "../plan-form";
 import type { StudentOption } from "./types";
 
-type PlanData = Pick<WorkoutPlan, "id" | "name" | "description" | "is_active" | "start_date" | "end_date"> & {
+type PlanData = Pick<WorkoutPlan, "id" | "name" | "description" | "is_active" | "is_template" | "start_date" | "end_date"> & {
   student: { id: string } | null;
 };
 
-export function PlanToolbar({ plan, students }: { plan: PlanData; students: StudentOption[] }) {
+export function PlanToolbar({
+  plan,
+  students,
+  openUse = false,
+  defaultTarget,
+}: {
+  plan: PlanData;
+  students: StudentOption[];
+  /** Abre direto o "Usar modelo" (vindo de "Nova ficha" → modelo). */
+  openUse?: boolean;
+  defaultTarget?: string;
+}) {
   const [editOpen, setEditOpen] = useState(false);
-  const [duplicateOpen, setDuplicateOpen] = useState(false);
+  const [duplicateOpen, setDuplicateOpen] = useState(openUse);
   const [message, setMessage] = useState<ActionState>();
   const [pending, startTransition] = useTransition();
 
@@ -36,12 +47,13 @@ export function PlanToolbar({ plan, students }: { plan: PlanData; students: Stud
         <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
           <Pencil /> Editar
         </Button>
-        <Button variant="outline" size="sm" onClick={() => setDuplicateOpen(true)}>
-          <Copy /> Duplicar
+        <Button variant={plan.is_template ? "primary" : "outline"} size="sm" onClick={() => setDuplicateOpen(true)}>
+          <Copy /> {plan.is_template ? "Usar modelo" : "Duplicar"}
         </Button>
         <Link href={`/treinador/fichas/${plan.id}/imprimir`} className={buttonVariants({ variant: "outline", size: "sm" })}>
           <Share2 /> PDF / WhatsApp
         </Link>
+        {!plan.is_template && (
         <Button
           variant={plan.is_active ? "outline" : "primary"}
           size="sm"
@@ -50,13 +62,20 @@ export function PlanToolbar({ plan, students }: { plan: PlanData; students: Stud
         >
           <Power /> {plan.is_active ? "Desativar" : "Ativar"}
         </Button>
+        )}
         <Button
           variant="destructive-outline"
           size="sm"
           disabled={pending}
           aria-label="Excluir ficha"
           onClick={() => {
-            if (window.confirm(`Excluir a ficha "${plan.name}"? O histórico de treinos do aluno é mantido.`)) {
+            if (
+              window.confirm(
+                plan.is_template
+                  ? `Excluir o modelo "${plan.name}"? As fichas já criadas a partir dele continuam.`
+                  : `Excluir a ficha "${plan.name}"? O histórico de treinos do aluno é mantido.`,
+              )
+            ) {
               run(() => deletePlan(plan.id));
             }
           }}
@@ -78,23 +97,27 @@ export function PlanToolbar({ plan, students }: { plan: PlanData; students: Stud
       <Modal
         open={duplicateOpen}
         onClose={() => setDuplicateOpen(false)}
-        title="Duplicar ficha"
+        title={plan.is_template ? "Usar modelo para um aluno" : "Duplicar ficha"}
         description="Copia todas as sessões e exercícios. A cópia é criada inativa para você revisar."
       >
-        <DuplicateForm plan={plan} students={students} />
+        <DuplicateForm plan={plan} students={students} defaultTarget={defaultTarget} />
       </Modal>
     </div>
   );
 }
 
-function DuplicateForm({ plan, students }: { plan: PlanData; students: StudentOption[] }) {
+function DuplicateForm({ plan, students, defaultTarget }: { plan: PlanData; students: StudentOption[]; defaultTarget?: string }) {
   const [state, action] = useFormAction(duplicatePlan.bind(null, plan.id));
   const fe = state.fieldErrors ?? {};
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <FormMessage state={state} />
       <Field label="Para qual aluno?" htmlFor="target_student_id" error={fe.target_student_id}>
-        <Select id="target_student_id" name="target_student_id" defaultValue={fieldValue(state, "target_student_id")}>
+        <Select
+          id="target_student_id"
+          name="target_student_id"
+          defaultValue={fieldValue(state, "target_student_id", students.some((s) => s.id === defaultTarget) ? defaultTarget : "")}
+        >
           <option value="" disabled>
             Selecione o aluno
           </option>
@@ -105,10 +128,11 @@ function DuplicateForm({ plan, students }: { plan: PlanData; students: StudentOp
               {!s.is_active ? " (inativo)" : ""}
             </option>
           ))}
+          <option value="modelo">Salvar como ficha modelo (sem aluno)</option>
         </Select>
       </Field>
       <Field label="Nome da nova ficha" htmlFor="new_name" error={fe.new_name}>
-        <Input id="new_name" name="new_name" defaultValue={fieldValue(state, "new_name", `${plan.name} (cópia)`)} />
+        <Input id="new_name" name="new_name" defaultValue={fieldValue(state, "new_name", plan.is_template ? plan.name : `${plan.name} (cópia)`)} />
       </Field>
       <SubmitButton size="lg" pendingText="Duplicando..." className="w-full sm:w-auto sm:self-end">
         <Copy /> Duplicar ficha

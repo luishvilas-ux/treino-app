@@ -3,7 +3,7 @@ import { TrainingCalendar } from "@/components/workout/training-calendar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, TrendingUp, Cake, Target } from "lucide-react";
+import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, Ruler, TrendingUp, Cake, Target } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -172,9 +172,14 @@ async function StudentDetail({
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">
               <CardTitle>Últimos treinos</CardTitle>
-              <Link href={`/treinador/alunos/${id}/cargas`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <TrendingUp /> Evolução de cargas
-              </Link>
+              <div className="flex flex-wrap gap-2">
+                <Link href={`/treinador/alunos/${id}/avaliacao`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <Ruler /> Avaliação física
+                </Link>
+                <Link href={`/treinador/alunos/${id}/cargas`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <TrendingUp /> Evolução de cargas
+                </Link>
+              </div>
             </CardHeader>
             {logs && logs.length > 0 ? (
               <ul className="divide-y divide-zinc-100">

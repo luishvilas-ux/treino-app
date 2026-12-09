@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, ClipboardList, Plus, Sparkles } from "lucide-react";
+import { ChevronRight, ClipboardList, LayoutTemplate, Plus, Sparkles } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +23,9 @@ export default function PlansPage({ searchParams }: PageProps<"/treinador/fichas
         title="Fichas de treino"
         actions={
           <>
+            <Link href="/treinador/fichas?status=modelos" className={buttonVariants({ variant: "outline" })}>
+              <LayoutTemplate /> Modelos
+            </Link>
             <Link href="/treinador/fichas/ia" className={buttonVariants({ variant: "outline" })}>
               <Sparkles /> Gerar com IA
             </Link>
@@ -46,10 +49,11 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
   let query = supabase
     .from("workout_plans")
     .select(
-      "id, name, is_active, start_date, end_date, updated_at, student:profiles!workout_plans_student_id_fkey(id, full_name), sessions:workout_sessions(id, name, exercises:session_exercises(id))",
+      "id, name, is_active, is_template, start_date, end_date, updated_at, student:profiles!workout_plans_student_id_fkey(id, full_name), sessions:workout_sessions(id, name, exercises:session_exercises(id))",
     )
     .order("updated_at", { ascending: false });
-  if (aluno) query = query.eq("student_id", aluno);
+  if (aluno && status !== "modelos") query = query.eq("student_id", aluno);
+  query = query.eq("is_template", status === "modelos");
   if (status === "ativas") query = query.eq("is_active", true);
   if (status === "inativas") query = query.eq("is_active", false);
 
@@ -74,6 +78,7 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
             <option value="ativas">Ativas</option>
             <option value="inativas">Inativas</option>
             <option value="todas">Todas</option>
+            <option value="modelos">Fichas modelo</option>
           </Select>
           <button type="submit" className={buttonVariants({ variant: "outline" })}>
             Filtrar
@@ -85,10 +90,19 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
         <EmptyState
           icon={ClipboardList}
           title="Nenhuma ficha encontrada"
-          description={aluno || status !== "ativas" ? "Ajuste os filtros acima." : "Crie a primeira ficha de treino para um aluno."}
+          description={
+            status === "modelos"
+              ? "Modelos são fichas sem aluno que você reaproveita. Crie uma em \"Nova ficha\" escolhendo \"Ficha modelo\", ou salve uma ficha existente como modelo pelo botão \"Duplicar\"."
+              : aluno || status !== "ativas"
+                ? "Ajuste os filtros acima."
+                : "Crie a primeira ficha de treino para um aluno."
+          }
           action={
-            <Link href={`/treinador/fichas/nova${aluno ? `?aluno=${aluno}` : ""}`} className={buttonVariants()}>
-              <Plus /> Nova ficha
+            <Link
+              href={status === "modelos" ? "/treinador/fichas/nova?aluno=modelo" : `/treinador/fichas/nova${aluno ? `?aluno=${aluno}` : ""}`}
+              className={buttonVariants()}
+            >
+              <Plus /> {status === "modelos" ? "Nova ficha modelo" : "Nova ficha"}
             </Link>
           }
         />
@@ -103,7 +117,11 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-medium">{p.name}</p>
-                        <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Ativa" : "Inativa"}</Badge>
+                        {p.is_template ? (
+                          <Badge tone="technique">Modelo</Badge>
+                        ) : (
+                          <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Ativa" : "Inativa"}</Badge>
+                        )}
                         {(() => {
                           const d = p.is_active ? planDeadline(p.end_date) : null;
                           return d && d.status !== "ok" ? (
@@ -112,7 +130,7 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
                         })()}
                       </div>
                       <p className="truncate text-sm text-zinc-500">
-                        {p.student?.full_name} · {plural(p.sessions.length, "sessão", "sessões")} ·{" "}
+                        {p.student?.full_name ?? "Ficha modelo"} · {plural(p.sessions.length, "sessão", "sessões")} ·{" "}
                         {plural(totalExercises, "exercício", "exercícios")}
                         {p.end_date && ` · até ${formatDate(p.end_date)}`}
                       </p>

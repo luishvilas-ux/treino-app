@@ -2,18 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Dumbbell, History, TrendingUp } from "lucide-react";
+import { Dumbbell, History, Ruler, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/aluno", label: "Treinos", icon: Dumbbell, exact: true },
   { href: "/aluno/cargas", label: "Cargas", icon: TrendingUp },
+  { href: "/aluno/avaliacao", label: "Corpo", icon: Ruler },
   { href: "/aluno/historico", label: "Histórico", icon: History },
 ] as const;
 
 function NavList({ pathname }: { pathname: string | null }) {
   return (
-    <ul className="mx-auto grid max-w-lg grid-cols-3">
+    <ul className="mx-auto grid max-w-lg grid-cols-4">
       {ITEMS.map((item) => {
         const active =
           pathname !== null &&

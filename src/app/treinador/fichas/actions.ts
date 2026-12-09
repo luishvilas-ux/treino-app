@@ -43,7 +43,7 @@ const planSchema = z
 const createPlanSchema = z.intersection(
   planSchema,
   z.object({
-    student_id: uuid.or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
+    student_id: uuid.or(z.literal("modelo")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
     initial_sessions: requiredNumber({ min: 0, max: 7, int: true, label: "Sessões" }),
   }),
 );
@@ -52,11 +52,18 @@ export async function createPlan(_prev: ActionState, formData: FormData): Promis
   const { profile, supabase } = await requireTrainer();
   const parsed = createPlanSchema.safeParse(formToObject(formData, PLAN_FIELDS));
   if (!parsed.success) return zodToState(parsed.error);
-  const { initial_sessions, ...plan } = parsed.data;
+  const { initial_sessions, student_id, ...plan } = parsed.data;
+  const isTemplate = student_id === "modelo";
 
   const { data: created, error } = await supabase
     .from("workout_plans")
-    .insert({ ...plan, trainer_id: profile.id, is_active: formData.get("is_active") === "on" })
+    .insert({
+      ...plan,
+      trainer_id: profile.id,
+      student_id: isTemplate ? null : student_id,
+      is_template: isTemplate,
+      is_active: !isTemplate && formData.get("is_active") === "on",
+    })
     .select("id")
     .single();
   if (error || !created) {
@@ -84,7 +91,16 @@ export async function updatePlan(planId: string, _prev: ActionState, formData: F
     .from("workout_plans")
     .update({ ...parsed.data, is_active: formData.get("is_active") === "on" })
     .eq("id", planId)
+    .eq("is_template", false)
     .select("id");
+  // Ficha modelo: nunca fica ativa.
+  if (!error && !data?.length) {
+    const retry = await supabase.from("workout_plans").update(parsed.data).eq("id", planId).eq("is_template", true).select("id");
+    if (retry.error) return { error: dbErrorMessage(retry.error) };
+    if (!retry.data?.length) return { error: "Ficha não encontrada." };
+    revalidate();
+    return { success: "Ficha modelo atualizada." };
+  }
   if (error) return { error: dbErrorMessage(error) };
   if (!data?.length) return { error: "Ficha não encontrada." };
 
@@ -94,7 +110,12 @@ export async function updatePlan(planId: string, _prev: ActionState, formData: F
 
 export async function setPlanActive(planId: string, active: boolean): Promise<ActionState> {
   const { supabase } = await requireTrainer();
-  const { data, error } = await supabase.from("workout_plans").update({ is_active: active }).eq("id", planId).select("id");
+  const { data, error } = await supabase
+    .from("workout_plans")
+    .update({ is_active: active })
+    .eq("id", planId)
+    .eq("is_template", false)
+    .select("id");
   if (error) return { error: dbErrorMessage(error) };
   if (!data?.length) return { error: "Ficha não encontrada." };
 
@@ -109,11 +130,11 @@ export async function deletePlan(planId: string): Promise<ActionState> {
   if (!data?.length) return { error: "Ficha não encontrada." };
 
   revalidate();
-  redirect(`/treinador/alunos/${data[0].student_id}`);
+  redirect(data[0].student_id ? `/treinador/alunos/${data[0].student_id}` : "/treinador/fichas?status=modelos");
 }
 
 const duplicateSchema = z.object({
-  target_student_id: uuid.or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
+  target_student_id: uuid.or(z.literal("modelo")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
   new_name: z.string().trim().min(2, "Informe o nome da nova ficha.").max(120),
 });
 
@@ -125,7 +146,7 @@ export async function duplicatePlan(planId: string, _prev: ActionState, formData
   // Função SQL (security invoker): copia ficha + sessões + exercícios numa transação.
   const { data: newId, error } = await supabase.rpc("duplicate_workout_plan", {
     p_plan_id: planId,
-    p_target_student_id: parsed.data.target_student_id,
+    p_target_student_id: parsed.data.target_student_id === "modelo" ? null : parsed.data.target_student_id,
     p_new_name: parsed.data.new_name,
   });
   if (error || !newId) return { error: dbErrorMessage(error) };

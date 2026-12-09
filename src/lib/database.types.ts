@@ -91,10 +91,11 @@ export type Database = {
         Row: {
           id: string;
           trainer_id: string;
-          student_id: string;
+          student_id: string | null;
           name: string;
           description: string | null;
           is_active: boolean;
+          is_template: boolean;
           start_date: string | null;
           end_date: string | null;
           created_at: string;
@@ -103,10 +104,11 @@ export type Database = {
         Insert: {
           id?: string;
           trainer_id: string;
-          student_id: string;
+          student_id: string | null;
           name: string;
           description?: string | null;
           is_active?: boolean;
+          is_template?: boolean;
           start_date?: string | null;
           end_date?: string | null;
         };
@@ -325,6 +327,204 @@ export type Database = {
           },
         ];
       };
+      body_assessments: {
+        Row: {
+          id: string;
+          student_id: string;
+          created_by: string | null;
+          measured_on: string;
+          weight_kg: number | null;
+          height_cm: number | null;
+          body_fat_pct: number | null;
+          sex: "M" | "F" | null;
+          chest_cm: number | null;
+          waist_cm: number | null;
+          abdomen_cm: number | null;
+          hip_cm: number | null;
+          arm_cm: number | null;
+          thigh_cm: number | null;
+          calf_cm: number | null;
+          sf_chest: number | null;
+          sf_abdominal: number | null;
+          sf_thigh: number | null;
+          sf_triceps: number | null;
+          sf_subscapular: number | null;
+          sf_suprailiac: number | null;
+          sf_midaxillary: number | null;
+          photo_front: string | null;
+          photo_side: string | null;
+          photo_back: string | null;
+          notes: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          created_by?: string | null;
+          measured_on?: string;
+          weight_kg?: number | null;
+          height_cm?: number | null;
+          body_fat_pct?: number | null;
+          sex?: "M" | "F" | null;
+          chest_cm?: number | null;
+          waist_cm?: number | null;
+          abdomen_cm?: number | null;
+          hip_cm?: number | null;
+          arm_cm?: number | null;
+          thigh_cm?: number | null;
+          calf_cm?: number | null;
+          sf_chest?: number | null;
+          sf_abdominal?: number | null;
+          sf_thigh?: number | null;
+          sf_triceps?: number | null;
+          sf_subscapular?: number | null;
+          sf_suprailiac?: number | null;
+          sf_midaxillary?: number | null;
+          photo_front?: string | null;
+          photo_side?: string | null;
+          photo_back?: string | null;
+          notes?: string | null;
+        };
+        Update: {
+          student_id?: string;
+          created_by?: string | null;
+          measured_on?: string;
+          weight_kg?: number | null;
+          height_cm?: number | null;
+          body_fat_pct?: number | null;
+          sex?: "M" | "F" | null;
+          chest_cm?: number | null;
+          waist_cm?: number | null;
+          abdomen_cm?: number | null;
+          hip_cm?: number | null;
+          arm_cm?: number | null;
+          thigh_cm?: number | null;
+          calf_cm?: number | null;
+          sf_chest?: number | null;
+          sf_abdominal?: number | null;
+          sf_thigh?: number | null;
+          sf_triceps?: number | null;
+          sf_subscapular?: number | null;
+          sf_suprailiac?: number | null;
+          sf_midaxillary?: number | null;
+          photo_front?: string | null;
+          photo_side?: string | null;
+          photo_back?: string | null;
+          notes?: string | null;
+        };
+        Relationships: [];
+      };
+      student_billing: {
+        Row: {
+          student_id: string;
+          monthly_fee: number;
+          due_day: number;
+          active: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          student_id: string;
+          monthly_fee: number;
+          due_day?: number;
+          active?: boolean;
+        };
+        Update: {
+          student_id?: string;
+          monthly_fee?: number;
+          due_day?: number;
+          active?: boolean;
+        };
+        Relationships: [];
+      };
+      payments: {
+        Row: {
+          id: string;
+          student_id: string;
+          reference_month: string;
+          amount: number;
+          paid_on: string;
+          note: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          reference_month: string;
+          amount: number;
+          paid_on?: string;
+          note?: string | null;
+        };
+        Update: {
+          student_id?: string;
+          reference_month?: string;
+          amount?: number;
+          paid_on?: string;
+          note?: string | null;
+        };
+        Relationships: [];
+      };
+      push_subscriptions: {
+        Row: {
+          id: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          endpoint: string;
+          p256dh: string;
+          auth: string;
+        };
+        Update: {
+          user_id?: string;
+          endpoint?: string;
+          p256dh?: string;
+          auth?: string;
+        };
+        Relationships: [];
+      };
+      notification_prefs: {
+        Row: {
+          user_id: string;
+          training_days: number[];
+          enabled: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          user_id: string;
+          training_days?: number[];
+          enabled?: boolean;
+        };
+        Update: {
+          user_id?: string;
+          training_days?: number[];
+          enabled?: boolean;
+        };
+        Relationships: [];
+      };
+      notification_log: {
+        Row: {
+          user_id: string;
+          kind: string;
+          sent_on: string;
+        };
+        Insert: {
+          user_id: string;
+          kind: string;
+          sent_on: string;
+        };
+        Update: {
+          user_id?: string;
+          kind?: string;
+          sent_on?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       last_exercise_loads: {
@@ -341,7 +541,7 @@ export type Database = {
     };
     Functions: {
       duplicate_workout_plan: {
-        Args: { p_plan_id: string; p_target_student_id: string; p_new_name?: string | null };
+        Args: { p_plan_id: string; p_target_student_id: string | null; p_new_name?: string | null };
         Returns: string;
       };
     };
@@ -362,3 +562,6 @@ export type WorkoutSession = Tables<"workout_sessions">;
 export type SessionExercise = Tables<"session_exercises">;
 export type WorkoutLog = Tables<"workout_logs">;
 export type SetLog = Tables<"set_logs">;
+export type BodyAssessment = Tables<"body_assessments">;
+export type StudentBilling = Tables<"student_billing">;
+export type Payment = Tables<"payments">;

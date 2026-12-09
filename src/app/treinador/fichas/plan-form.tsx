@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { fieldValue, type ActionState } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import type { WorkoutPlan } from "@/lib/database.types";
@@ -18,7 +19,7 @@ export function PlanForm({
   onSuccess,
 }: {
   action: (prev: ActionState, formData: FormData) => Promise<ActionState>;
-  plan?: Pick<WorkoutPlan, "name" | "description" | "start_date" | "end_date" | "is_active">;
+  plan?: Pick<WorkoutPlan, "name" | "description" | "start_date" | "end_date" | "is_active"> & { is_template?: boolean };
   /** Só na criação: lista de alunos para escolher. */
   students?: StudentOption[];
   defaultStudentId?: string;
@@ -28,6 +29,8 @@ export function PlanForm({
   const [state, formAction] = useFormAction(action, onSuccess);
   const fe = state.fieldErrors ?? {};
   const isCreate = !plan;
+  const [studentId, setStudentId] = useState(String(fieldValue(state, "student_id", defaultStudentId) ?? ""));
+  const isTemplate = plan ? !!plan.is_template : studentId === "modelo";
 
   return (
     <form action={formAction} className="flex flex-col gap-4" noValidate>
@@ -35,7 +38,14 @@ export function PlanForm({
 
       {isCreate && students && (
         <Field label="Aluno" htmlFor="student_id" error={fe.student_id}>
-          <Select id="student_id" name="student_id" defaultValue={fieldValue(state, "student_id", defaultStudentId)} aria-invalid={!!fe.student_id} required>
+          <Select
+            id="student_id"
+            name="student_id"
+            value={studentId}
+            onChange={(e) => setStudentId(e.target.value)}
+            aria-invalid={!!fe.student_id}
+            required
+          >
             <option value="" disabled>
               Selecione o aluno
             </option>
@@ -45,6 +55,7 @@ export function PlanForm({
                 {!s.is_active ? " (inativo)" : ""}
               </option>
             ))}
+            <option value="modelo">Ficha modelo (sem aluno, para reaproveitar)</option>
           </Select>
         </Field>
       )}
@@ -86,6 +97,12 @@ export function PlanForm({
         </Field>
       )}
 
+      {isTemplate ? (
+        <p className="rounded-lg bg-violet-50 p-3 text-sm text-violet-900">
+          <strong>Ficha modelo:</strong> não aparece para nenhum aluno. Depois, use o botão &quot;Usar modelo&quot; para copiar para
+          um aluno.
+        </p>
+      ) : (
       <label className="flex items-start gap-3 rounded-lg border border-zinc-200 p-3">
         <input
           type="checkbox"
@@ -98,6 +115,7 @@ export function PlanForm({
           <span className="block text-zinc-500">Fichas ativas aparecem para o aluno no app.</span>
         </span>
       </label>
+      )}
 
       <SubmitButton size="lg" className="w-full sm:w-auto sm:self-end" pendingText="Salvando...">
         {submitLabel}

@@ -130,6 +130,11 @@ export function todayBR() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 }
 
+/** Data (AAAA-MM-DD) de um instante, no fuso de Brasília. */
+export function toBRDate(iso: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+}
+
 /**
  * Situação do prazo de uma ficha a partir da data de término.
  * days: dias até o término (0 = termina hoje; negativo = já terminou).

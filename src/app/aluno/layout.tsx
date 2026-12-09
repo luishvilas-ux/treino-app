@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Dumbbell, LogOut } from "lucide-react";
+import { Bell, Dumbbell, LogOut } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
 import { StudentNav, StudentNavStatic } from "@/components/student/nav";
 
@@ -15,6 +15,14 @@ export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
             </span>
             Treino App
           </Link>
+          <div className="flex items-center gap-1">
+          <Link
+            href="/aluno/notificacoes"
+            aria-label="Notificações"
+            className="rounded-lg p-2 text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
+          >
+            <Bell className="size-5" />
+          </Link>
           <form action={signOut}>
             <button
               type="submit"
@@ -23,6 +31,7 @@ export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
               <LogOut className="size-5" /> Sair
             </button>
           </form>
+          </div>
         </div>
       </header>
 

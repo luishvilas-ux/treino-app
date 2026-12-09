@@ -1,10 +1,7 @@
 import { CalendarCheck, Flame } from "lucide-react";
 import { Card } from "@/components/ui/card";
-import { cn, plural, todayBR } from "@/lib/utils";
+import { cn, plural, toBRDate, todayBR } from "@/lib/utils";
 
-const brDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
-/** Data (AAAA-MM-DD) no fuso de Brasília. */
-export const toBRDate = (iso: string) => brDate.format(new Date(iso));
 
 const WEEKDAYS = ["D", "S", "T", "Q", "Q", "S", "S"];
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];

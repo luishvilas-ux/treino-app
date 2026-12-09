@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
+import { Activity, Bell, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
+import { LatePayments } from "@/components/trainer/late-payments";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -21,6 +22,9 @@ export default function TrainerHomePage() {
         description="Resumo dos seus alunos e treinos."
         actions={
           <>
+            <Link href="/treinador/notificacoes" className={buttonVariants({ variant: "outline" })} aria-label="Notificações">
+              <Bell />
+            </Link>
             <Link href="/treinador/alunos/novo" className={buttonVariants({ variant: "outline" })}>
               <Plus /> Aluno
             </Link>
@@ -43,6 +47,9 @@ export default function TrainerHomePage() {
       </Suspense>
       <Suspense fallback={null}>
         <InactiveStudents />
+      </Suspense>
+      <Suspense fallback={null}>
+        <LatePayments />
       </Suspense>
       <Suspense fallback={null}>
         <PlansToRenew />

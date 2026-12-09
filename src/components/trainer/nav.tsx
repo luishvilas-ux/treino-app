@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, Dumbbell, LayoutDashboard, Users } from "lucide-react";
+import { ClipboardList, Dumbbell, LayoutDashboard, Users, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export const TRAINER_NAV = [
@@ -10,6 +10,7 @@ export const TRAINER_NAV = [
   { href: "/treinador/alunos", label: "Alunos", icon: Users },
   { href: "/treinador/fichas", label: "Fichas", icon: ClipboardList },
   { href: "/treinador/exercicios", label: "Exercícios", icon: Dumbbell },
+  { href: "/treinador/financeiro", label: "Mensalidades", icon: Wallet },
 ] as const;
 
 type Variant = "sidebar" | "bottom";
@@ -21,7 +22,7 @@ function isActive(pathname: string | null, href: string, exact?: boolean) {
 
 function NavList({ variant, pathname }: { variant: Variant; pathname: string | null }) {
   return (
-    <ul className={variant === "sidebar" ? "flex flex-col gap-1" : "grid grid-cols-4"}>
+    <ul className={variant === "sidebar" ? "flex flex-col gap-1" : "grid grid-cols-5"}>
       {TRAINER_NAV.map((item) => {
         const active = isActive(pathname, item.href, "exact" in item ? item.exact : false);
         const Icon = item.icon;

@@ -28,16 +28,16 @@ async function PlanLoader({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ copiada?: string; ia?: string }>;
+  searchParams: Promise<{ copiada?: string; ia?: string; usar?: string; aluno?: string }>;
 }) {
-  const [{ id }, { copiada, ia }] = await Promise.all([params, searchParams]);
+  const [{ id }, { copiada, ia, usar, aluno }] = await Promise.all([params, searchParams]);
   const { supabase } = await requireTrainer();
 
   const [{ data: plan }, { data: library }, { data: students }, { count: doneCount }] = await Promise.all([
     supabase
       .from("workout_plans")
       .select(
-        `id, name, description, is_active, start_date, end_date,
+        `id, name, description, is_active, is_template, start_date, end_date,
          student:profiles!workout_plans_student_id_fkey(id, full_name, goal, notes),
          sessions:workout_sessions(id, name, description, position,
            exercises:session_exercises(*,
@@ -59,7 +59,7 @@ async function PlanLoader({
       .not("finished_at", "is", null),
   ]);
 
-  if (!plan || !plan.student) notFound();
+  if (!plan || (!plan.student && !plan.is_template)) notFound();
   const deadline = planDeadline(plan.end_date);
 
   const sessions: BuilderSession[] = [...plan.sessions]
@@ -71,15 +71,22 @@ async function PlanLoader({
   return (
     <>
       <PageHeader
-        backHref={`/treinador/alunos/${student.id}`}
-        backLabel={student.full_name}
+        backHref={student ? `/treinador/alunos/${student.id}` : "/treinador/fichas?status=modelos"}
+        backLabel={student ? student.full_name : "Fichas modelo"}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {plan.name}
-            <Badge tone={plan.is_active ? "success" : "neutral"}>{plan.is_active ? "Ativa" : "Inativa"}</Badge>
+            {plan.is_template ? (
+              <Badge tone="technique">Ficha modelo</Badge>
+            ) : (
+              <Badge tone={plan.is_active ? "success" : "neutral"}>{plan.is_active ? "Ativa" : "Inativa"}</Badge>
+            )}
           </span>
         }
         description={
+          plan.is_template || !student ? (
+            "Modelo sem aluno: monte os treinos e depois use o botão \"Usar modelo\" para copiar para um aluno."
+          ) : (
           <span className="flex flex-wrap gap-x-4 gap-y-1">
             <Link href={`/treinador/alunos/${student.id}`} className="hover:text-zinc-900 hover:underline">
               {student.full_name}
@@ -102,8 +109,16 @@ async function PlanLoader({
               <Badge tone={deadline.status === "expired" ? "danger" : "warning"}>{deadlineLabel(deadline.days)}</Badge>
             )}
           </span>
+          )
         }
-        actions={<PlanToolbar plan={plan} students={students ?? []} />}
+        actions={
+          <PlanToolbar
+            plan={plan}
+            students={students ?? []}
+            openUse={!!usar && plan.is_template}
+            defaultTarget={aluno}
+          />
+        }
       />
 
       <div className="flex flex-col gap-4">
@@ -119,7 +134,7 @@ async function PlanLoader({
           <FormMessage state={{ success: "Ficha duplicada! Ela foi criada como inativa: revise e ative quando estiver pronta." }} />
         )}
 
-        {student.notes && (
+        {student?.notes && (
           <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
             <AlertTriangle className="mt-0.5 size-4 shrink-0" />
             <p>
