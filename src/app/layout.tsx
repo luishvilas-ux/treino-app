@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: { default: "Treino App", template: "%s · Treino App" },
   description: "Prescrição e acompanhamento de treinos de musculação.",
+  applicationName: "Treino App",
+  appleWebApp: { capable: true, title: "Treino", statusBarStyle: "default" },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

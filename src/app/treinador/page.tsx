@@ -112,7 +112,7 @@ async function RecentWorkouts() {
       {logs.map((log) => (
         <li key={log.id}>
           <Link
-            href={`/treinador/alunos/${log.student?.id}`}
+            href={`/treinador/treinos/${log.id}`}
             className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
           >
             <div className="min-w-0">

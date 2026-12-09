@@ -1,0 +1,88 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound, redirect } from "next/navigation";
+import type { Metadata } from "next";
+import { requireStudent } from "@/lib/dal";
+import { getLastLoads, getSessionWithExercises } from "@/lib/student-data";
+import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { WorkoutLogger, type LoggerExercise } from "./workout-logger";
+
+export const metadata: Metadata = { title: "Treinando" };
+
+export default function WorkoutLogPage({ params }: PageProps<"/aluno/registro/[logId]">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={5} />}>
+      <WorkoutLogLoader params={params} />
+    </Suspense>
+  );
+}
+
+async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }> }) {
+  const { logId } = await params;
+  const { profile, supabase } = await requireStudent();
+
+  const { data: log } = await supabase
+    .from("workout_logs")
+    .select("id, session_id, session_name, started_at, finished_at")
+    .eq("id", logId)
+    .eq("student_id", profile.id)
+    .maybeSingle();
+  if (!log) notFound();
+  if (log.finished_at) redirect(`/aluno/historico/${log.id}`);
+
+  const session = log.session_id ? await getSessionWithExercises(supabase, log.session_id) : null;
+  if (!session) {
+    return (
+      <Card className="p-6 text-center">
+        <p className="font-medium">Este treino não está mais disponível</p>
+        <p className="mt-1 text-sm text-zinc-500">A ficha pode ter sido alterada ou desativada pelo seu treinador.</p>
+        <Link href="/aluno" className={buttonVariants({ className: "mt-4" })}>
+          Voltar aos treinos
+        </Link>
+      </Card>
+    );
+  }
+
+  const [{ data: savedSets }, lastLoads] = await Promise.all([
+    supabase
+      .from("set_logs")
+      .select("session_exercise_id, set_number, load_kg, reps_done, completed")
+      .eq("workout_log_id", log.id),
+    getLastLoads(supabase, profile.id, session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[]),
+  ]);
+
+  const exercises: LoggerExercise[] = session.exercises.map((item) => {
+    const last = item.exercise ? lastLoads.get(item.exercise.id) : undefined;
+    const saved = (savedSets ?? []).filter((s) => s.session_exercise_id === item.id);
+    const setCount = Math.max(item.sets, ...saved.map((s) => s.set_number));
+    return {
+      id: item.id,
+      name: item.exercise?.name ?? "Exercício",
+      muscleGroup: item.exercise?.muscle_group ?? null,
+      videoUrl: item.exercise?.video_url ?? null,
+      tips: item.exercise?.execution_tips ?? null,
+      notes: item.notes,
+      sets: item.sets,
+      repsMin: item.reps_min,
+      repsMax: item.reps_max,
+      restSeconds: item.rest_seconds,
+      suggestedLoad: item.suggested_load_kg,
+      lastLoad: last ? { load: last.load_kg, reps: last.reps_done } : null,
+      savedSets: Array.from({ length: setCount }, (_, i) => {
+        const s = saved.find((x) => x.set_number === i + 1);
+        return s ? { load: s.load_kg, reps: s.reps_done, completed: s.completed } : null;
+      }),
+    };
+  });
+
+  return (
+    <WorkoutLogger
+      logId={log.id}
+      sessionName={log.session_name || session.name}
+      startedAt={log.started_at}
+      exercises={exercises}
+    />
+  );
+}

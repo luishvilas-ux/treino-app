@@ -1,0 +1,102 @@
+import { Suspense } from "react";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { History, Play } from "lucide-react";
+import { requireStudent } from "@/lib/dal";
+import { getLastLoads, getSessionWithExercises } from "@/lib/student-data";
+import { PageHeader } from "@/components/ui/page-header";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { ActionForm } from "@/components/ui/action-form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { VideoButton } from "@/components/workout/video-button";
+import { formatKg, formatReps, formatRest, plural } from "@/lib/utils";
+import { startWorkout } from "../../actions";
+
+export const metadata: Metadata = { title: "Treino" };
+
+export default function SessionPreviewPage({ params }: PageProps<"/aluno/treino/[sessionId]">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={5} />}>
+      <SessionPreview params={params} />
+    </Suspense>
+  );
+}
+
+async function SessionPreview({ params }: { params: Promise<{ sessionId: string }> }) {
+  const { sessionId } = await params;
+  const { profile, supabase } = await requireStudent();
+  const session = await getSessionWithExercises(supabase, sessionId);
+  if (!session) notFound();
+
+  const lastLoads = await getLastLoads(
+    supabase,
+    profile.id,
+    session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[],
+  );
+  const totalSets = session.exercises.reduce((n, e) => n + e.sets, 0);
+
+  return (
+    <>
+      <PageHeader
+        backHref="/aluno"
+        backLabel="Treinos"
+        title={session.name}
+        description={
+          <>
+            {session.description && <span className="block">{session.description}</span>}
+            {plural(session.exercises.length, "exercício", "exercícios")} · {plural(totalSets, "série", "séries")}
+          </>
+        }
+      />
+
+      <ol className="flex flex-col gap-3">
+        {session.exercises.map((item, i) => {
+          const ex = item.exercise;
+          const last = ex ? lastLoads.get(ex.id) : undefined;
+          return (
+            <li key={item.id}>
+              <Card className="p-4">
+                <div className="flex items-start gap-3">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold leading-snug">{ex?.name ?? "Exercício"}</p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      <Badge tone="info">
+                        {item.sets} × {formatReps(item.reps_min, item.reps_max)}
+                      </Badge>
+                      <Badge>Descanso {formatRest(item.rest_seconds)}</Badge>
+                      {item.suggested_load_kg !== null && <Badge>Sugerido {formatKg(item.suggested_load_kg)}</Badge>}
+                    </div>
+                    {last && (
+                      <p className="mt-2 flex items-center gap-1 text-sm text-zinc-600">
+                        <History className="size-3.5" /> Último: <strong>{formatKg(last.load_kg)}</strong>
+                        {last.reps_done ? ` × ${last.reps_done}` : ""}
+                      </p>
+                    )}
+                    {item.notes && <p className="mt-1 text-sm text-zinc-500 italic">{item.notes}</p>}
+                    {ex && <VideoButton url={ex.video_url} title={ex.name} tips={ex.execution_tips} className="mt-2" />}
+                  </div>
+                </div>
+              </Card>
+            </li>
+          );
+        })}
+      </ol>
+
+      {session.exercises.length > 0 && (
+        <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-20 px-4">
+          <ActionForm action={startWorkout.bind(null, session.id)} className="mx-auto max-w-lg">
+            <SubmitButton size="lg" className="h-14 w-full text-base shadow-lg" pendingText="Iniciando...">
+              <Play /> Iniciar treino
+            </SubmitButton>
+          </ActionForm>
+        </div>
+      )}
+      <div className="h-20" />
+    </>
+  );
+}

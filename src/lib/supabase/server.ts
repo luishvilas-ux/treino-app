@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { io } from "next/cache";
 import type { Database } from "@/lib/database.types";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
 
@@ -11,6 +12,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
  */
 export async function createClient() {
   const cookieStore = await cookies();
+  // O cliente lê o relógio (validade da sessão): marca o resto como dinâmico.
+  await io();
 
   return createServerClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
     cookies: {

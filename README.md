@@ -56,6 +56,17 @@ Acesse http://localhost:3000.
    - use as setas para reordenar exercícios e sessões;
    - **Duplicar** copia a ficha inteira para outro aluno (a cópia nasce inativa para revisão).
 
+4. No **Início** e na página de cada aluno aparecem os últimos treinos; toque num treino para ver cada série, carga e repetição registradas.
+
+## Como usar (aluno)
+
+1. Entre com o e-mail e a senha que o treinador enviou.
+2. **No celular**, instale o app: no iPhone (Safari) toque em *Compartilhar → Adicionar à Tela de Início*; no Android (Chrome) toque em *⋮ → Instalar app*.
+3. Escolha o treino do dia (o app sugere o próximo da sequência) e toque em **Iniciar treino**.
+4. Em cada série, confira a carga (já vem preenchida com a última usada) e toque no ✓. O cronômetro de descanso começa sozinho e avisa com som/vibração.
+5. No fim, toque em **Finalizar treino**, marque o esforço (1–10) e deixe um comentário se quiser.
+6. Em **Histórico** ficam todos os treinos concluídos.
+
 ## Estrutura
 
 ```
@@ -64,7 +75,9 @@ src/lib/dal.ts               → quem está logado / requireTrainer() / requireS
 src/lib/supabase/            → clientes: navegador, servidor (RLS) e admin (service_role)
 src/app/login, esqueci-senha, redefinir-senha, auth/confirm  → autenticação
 src/app/treinador/           → painel do treinador (alunos, exercicios, fichas)
-src/app/aluno/               → área do aluno (provisória até a Etapa 3)
+src/app/treinador/treinos/   → detalhe de um treino realizado (visão do treinador)
+src/app/aluno/               → área do aluno: treinos, registro (/registro), histórico
+src/app/manifest.ts          → PWA (instalar na tela inicial); ícones em public/
 src/components/ui/           → componentes visuais reutilizáveis
 supabase/schema.sql          → tabelas, índices, triggers e políticas RLS
 ```

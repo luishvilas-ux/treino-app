@@ -1,0 +1,63 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Dumbbell, History } from "lucide-react";
+import { cn } from "@/lib/utils";
+
+const ITEMS = [
+  { href: "/aluno", label: "Treinos", icon: Dumbbell, exact: true },
+  { href: "/aluno/historico", label: "Histórico", icon: History },
+] as const;
+
+function NavList({ pathname }: { pathname: string | null }) {
+  return (
+    <ul className="mx-auto grid max-w-lg grid-cols-2">
+      {ITEMS.map((item) => {
+        const active =
+          pathname !== null &&
+          ("exact" in item && item.exact
+            ? pathname === item.href || pathname.startsWith("/aluno/treino/")
+            : pathname.startsWith(item.href));
+        const Icon = item.icon;
+        return (
+          <li key={item.href}>
+            <Link
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex flex-col items-center gap-1 py-2.5 text-xs font-medium",
+                active ? "text-brand-700" : "text-zinc-500",
+              )}
+            >
+              <Icon className="size-6" strokeWidth={active ? 2.4 : 2} />
+              {item.label}
+            </Link>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Barra inferior do aluno. Some durante o registro do treino (que tem a própria barra). */
+export function StudentNav() {
+  const pathname = usePathname();
+  if (pathname?.startsWith("/aluno/registro/")) return null;
+  return (
+    <nav
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      aria-label="Menu principal"
+    >
+      <NavList pathname={pathname} />
+    </nav>
+  );
+}
+
+export function StudentNavStatic() {
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)]">
+      <NavList pathname={null} />
+    </nav>
+  );
+}

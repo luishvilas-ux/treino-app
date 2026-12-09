@@ -163,7 +163,11 @@ async function StudentDetail({
             {logs && logs.length > 0 ? (
               <ul className="divide-y divide-zinc-100">
                 {logs.map((l) => (
-                  <li key={l.id} className="flex items-start justify-between gap-3 px-4 py-3 text-sm sm:px-5">
+                  <li key={l.id}>
+                    <Link
+                      href={`/treinador/treinos/${l.id}`}
+                      className="flex items-start justify-between gap-3 px-4 py-3 text-sm hover:bg-zinc-50 sm:px-5"
+                    >
                     <div className="min-w-0">
                       <p className="font-medium">{l.session_name || "Treino"}</p>
                       <p className="text-zinc-500">{formatDateTime(l.started_at)}</p>
@@ -180,6 +184,7 @@ async function StudentDetail({
                     ) : (
                       <Badge tone="info">Em andamento</Badge>
                     )}
+                    </Link>
                   </li>
                 ))}
               </ul>

@@ -96,3 +96,28 @@ export function plural(n: number, singular: string, pluralForm: string) {
 export function daysAgoIso(days: number) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 }
+
+/** "hoje", "ontem", "há 3 dias", ou a data (para mais de uma semana). */
+export function relativeDay(value: string | null | undefined) {
+  if (!value) return "";
+  const d = new Date(value);
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(new Date()) - startOf(d)) / 86_400_000);
+  if (diff <= 0) return "hoje";
+  if (diff === 1) return "ontem";
+  if (diff < 7) return `há ${diff} dias`;
+  return d.toLocaleDateString("pt-BR");
+}
+
+/** Horas atrás (ISO), para janelas como "treino em andamento". */
+export function hoursAgoIso(hours: number) {
+  return new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+}
+
+/** Duração entre duas datas: "52 min", "1h05". */
+export function formatDuration(startIso: string, endIso: string | null) {
+  if (!endIso) return "";
+  const min = Math.max(0, Math.round((new Date(endIso).getTime() - new Date(startIso).getTime()) / 60000));
+  if (min < 60) return `${min} min`;
+  return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
+}

@@ -1,42 +1,167 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import type { Metadata } from "next";
-import { Dumbbell, Loader2, LogOut } from "lucide-react";
+import { ChevronRight, CirclePlay, ClipboardList, Lock, Trophy } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
-import { signOut } from "@/app/auth/actions";
-import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { buttonVariants } from "@/components/ui/button";
+import { cn, formatDateTime, hoursAgoIso, plural, relativeDay } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
-/** Provisório: a área do aluno será construída na Etapa 3. */
 export default function StudentHomePage() {
   return (
-    <main className="flex flex-1 flex-col items-center justify-center px-4 py-10 text-center">
-      <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-brand-600 text-white">
-        <Dumbbell className="size-7" />
-      </div>
-      <Suspense fallback={<Loader2 className="size-6 animate-spin text-zinc-400" />}>
-        <Greeting />
-      </Suspense>
-      <form action={signOut} className="mt-6">
-        <Button type="submit" variant="outline">
-          <LogOut /> Sair
-        </Button>
-      </form>
-    </main>
+    <Suspense
+      fallback={
+        <div className="flex flex-col gap-4">
+          <Skeleton className="h-8 w-40" />
+          <ListSkeleton rows={4} />
+        </div>
+      }
+    >
+      <StudentHome />
+    </Suspense>
   );
 }
 
-async function Greeting() {
-  const { profile } = await requireStudent();
+async function StudentHome() {
+  const { profile, supabase } = await requireStudent();
   const firstName = profile.full_name.split(" ")[0] || "aluno";
+
+  if (!profile.is_active) {
+    return (
+      <div className="flex flex-col items-center py-12 text-center">
+        <div className="mb-4 rounded-full bg-zinc-100 p-4 text-zinc-500">
+          <Lock className="size-7" />
+        </div>
+        <h1 className="text-xl font-bold">Olá, {firstName}</h1>
+        <p className="mt-2 max-w-xs text-zinc-500">Seu acesso aos treinos está desativado no momento. Fale com seu treinador.</p>
+      </div>
+    );
+  }
+
+  const [{ data: plans }, { data: logs }] = await Promise.all([
+    supabase
+      .from("workout_plans")
+      .select("id, name, description, end_date, sessions:workout_sessions(id, name, description, position, exercises:session_exercises(id))")
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("workout_logs")
+      .select("id, session_id, session_name, started_at, finished_at, perceived_effort")
+      .order("started_at", { ascending: false })
+      .limit(40),
+  ]);
+
+  const allLogs = logs ?? [];
+  const cutoff = hoursAgoIso(12);
+  const openLog = allLogs.find((l) => !l.finished_at && l.started_at >= cutoff);
+  const finished = allLogs.filter((l) => l.finished_at);
+
+  // Última vez que cada sessão foi concluída.
+  const lastDone = new Map<string, string>();
+  for (const l of finished) if (l.session_id && !lastDone.has(l.session_id)) lastDone.set(l.session_id, l.finished_at!);
+
   return (
-    <>
-      <h1 className="text-2xl font-bold">Olá, {firstName}!</h1>
-      <p className="mt-2 max-w-sm text-zinc-500">
-        {profile.is_active
-          ? "Sua área de treinos está em construção e chega em breve."
-          : "Seu acesso está desativado no momento. Fale com seu treinador."}
-      </p>
-    </>
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}! 💪</h1>
+        <p className="text-zinc-500">Escolha o treino de hoje.</p>
+      </div>
+
+      {openLog && (
+        <Card className="border-brand-600 bg-brand-50 p-4">
+          <p className="text-sm font-medium text-brand-800">Treino em andamento</p>
+          <p className="text-lg font-semibold">{openLog.session_name}</p>
+          <p className="text-sm text-zinc-600">Iniciado {formatDateTime(openLog.started_at)}</p>
+          <Link href={`/aluno/registro/${openLog.id}`} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
+            <CirclePlay /> Continuar treino
+          </Link>
+        </Card>
+      )}
+
+      {!plans?.length ? (
+        <Card className="flex flex-col items-center p-8 text-center">
+          <ClipboardList className="mb-3 size-8 text-zinc-300" />
+          <p className="font-medium">Nenhuma ficha disponível</p>
+          <p className="mt-1 text-sm text-zinc-500">Assim que seu treinador liberar sua ficha, ela aparece aqui.</p>
+        </Card>
+      ) : (
+        plans.map((plan) => {
+          const sessions = [...plan.sessions].sort((a, b) => a.position - b.position);
+          // Sugestão: a sessão seguinte à última concluída desta ficha.
+          let nextId = sessions[0]?.id;
+          const lastInPlan = finished.find((l) => sessions.some((s) => s.id === l.session_id));
+          if (lastInPlan) {
+            const idx = sessions.findIndex((s) => s.id === lastInPlan.session_id);
+            nextId = sessions[(idx + 1) % sessions.length]?.id;
+          }
+
+          return (
+            <section key={plan.id} className="flex flex-col gap-3">
+              <div>
+                <h2 className="font-semibold text-zinc-900">{plan.name}</h2>
+                {plan.description && <p className="text-sm whitespace-pre-line text-zinc-500">{plan.description}</p>}
+              </div>
+              {sessions.length === 0 ? (
+                <p className="text-sm text-zinc-500">Esta ficha ainda não tem treinos.</p>
+              ) : (
+                sessions.map((s) => {
+                  const isNext = s.id === nextId && !openLog;
+                  const done = lastDone.get(s.id);
+                  return (
+                    <Link key={s.id} href={`/aluno/treino/${s.id}`}>
+                      <Card
+                        className={cn(
+                          "flex items-center gap-3 p-4 transition-colors active:bg-zinc-50",
+                          isNext && "border-brand-600 ring-2 ring-brand-600/15",
+                        )}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-lg font-semibold">{s.name}</p>
+                            {isNext && <Badge tone="success">Sugerido hoje</Badge>}
+                          </div>
+                          {s.description && <p className="truncate text-sm text-zinc-600">{s.description}</p>}
+                          <p className="text-sm text-zinc-500">
+                            {plural(s.exercises.length, "exercício", "exercícios")} ·{" "}
+                            {done ? `feito ${relativeDay(done)}` : "ainda não feito"}
+                          </p>
+                        </div>
+                        <ChevronRight className="size-6 shrink-0 text-zinc-300" />
+                      </Card>
+                    </Link>
+                  );
+                })
+              )}
+            </section>
+          );
+        })
+      )}
+
+      {finished.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Últimos treinos</h2>
+            <Link href="/aluno/historico" className="text-sm text-brand-700">
+              Ver todos
+            </Link>
+          </div>
+          <Card className="divide-y divide-zinc-100">
+            {finished.slice(0, 3).map((l) => (
+              <Link key={l.id} href={`/aluno/historico/${l.id}`} className="flex items-center gap-3 px-4 py-3">
+                <Trophy className="size-5 shrink-0 text-amber-500" />
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{l.session_name}</p>
+                  <p className="text-sm text-zinc-500">{relativeDay(l.finished_at)}</p>
+                </div>
+                {l.perceived_effort && <Badge>Esforço {l.perceived_effort}/10</Badge>}
+              </Link>
+            ))}
+          </Card>
+        </section>
+      )}
+    </div>
   );
 }
