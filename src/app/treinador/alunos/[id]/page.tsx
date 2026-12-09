@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { TrainingCalendar } from "@/components/workout/training-calendar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/ui/form-message";
-import { formatDate, formatDateTime, plural } from "@/lib/utils";
+import { daysAgoIso, formatDate, formatDateTime, plural } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Aluno" };
 
@@ -49,7 +50,7 @@ async function StudentDetail({
     .maybeSingle();
   if (!student) notFound();
 
-  const [{ data: plans }, { data: logs }] = await Promise.all([
+  const [{ data: plans }, { data: logs }, { data: days }] = await Promise.all([
     supabase
       .from("workout_plans")
       .select("id, name, is_active, start_date, end_date, updated_at, sessions:workout_sessions(id)")
@@ -62,6 +63,13 @@ async function StudentDetail({
       .eq("student_id", id)
       .order("started_at", { ascending: false })
       .limit(10),
+    supabase
+      .from("workout_logs")
+      .select("finished_at")
+      .eq("student_id", id)
+      .not("finished_at", "is", null)
+      .gte("finished_at", daysAgoIso(400))
+      .limit(2000),
   ]);
 
   const years = age(student.birth_date);
@@ -158,6 +166,8 @@ async function StudentDetail({
               </CardContent>
             )}
           </Card>
+
+          <TrainingCalendar finishedAt={(days ?? []).map((d) => d.finished_at!).filter(Boolean)} />
 
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-2">

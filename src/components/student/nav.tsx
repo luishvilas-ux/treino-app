@@ -47,7 +47,7 @@ export function StudentNav() {
   if (pathname?.startsWith("/aluno/registro/")) return null;
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       aria-label="Menu principal"
     >
       <NavList pathname={pathname} />
@@ -57,7 +57,7 @@ export function StudentNav() {
 
 export function StudentNavStatic() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)]">
       <NavList pathname={null} />
     </nav>
   );

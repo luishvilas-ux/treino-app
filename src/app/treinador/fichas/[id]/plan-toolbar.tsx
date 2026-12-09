@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Copy, Pencil, Power, Trash2 } from "lucide-react";
+import Link from "next/link";
+import { Copy, Pencil, Power, Share2, Trash2 } from "lucide-react";
 import { fieldValue, type ActionState } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import type { WorkoutPlan } from "@/lib/database.types";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Field, Input, Select } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -38,6 +39,9 @@ export function PlanToolbar({ plan, students }: { plan: PlanData; students: Stud
         <Button variant="outline" size="sm" onClick={() => setDuplicateOpen(true)}>
           <Copy /> Duplicar
         </Button>
+        <Link href={`/treinador/fichas/${plan.id}/imprimir`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Share2 /> PDF / WhatsApp
+        </Link>
         <Button
           variant={plan.is_active ? "outline" : "primary"}
           size="sm"

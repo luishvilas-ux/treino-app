@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Activity, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
+import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +42,13 @@ export default function TrainerHomePage() {
         <Stats />
       </Suspense>
       <Suspense fallback={null}>
+        <InactiveStudents />
+      </Suspense>
+      <Suspense fallback={null}>
         <PlansToRenew />
+      </Suspense>
+      <Suspense fallback={null}>
+        <WeeklySummary />
       </Suspense>
       <Card className="mt-6">
         <CardHeader>

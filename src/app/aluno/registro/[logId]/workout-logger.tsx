@@ -18,6 +18,8 @@ import { fieldValue } from "@/lib/action-state";
 import { cn, formatKg, formatReps, formatRest } from "@/lib/utils";
 import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout/technique-info";
 import type { GroupInfo } from "@/lib/techniques";
+import type { LoadSuggestion } from "@/lib/student-data";
+import { LoadSuggestionNote } from "@/components/workout/load-suggestion";
 
 export type LoggerExercise = {
   id: string;
@@ -35,6 +37,7 @@ export type LoggerExercise = {
   restSeconds: number;
   suggestedLoad: number | null;
   lastLoad: { load: number | null; reps: number | null } | null;
+  suggestion: LoadSuggestion | null;
   savedSets: ({ load: number | null; reps: number | null; completed: boolean } | null)[];
 };
 
@@ -290,6 +293,7 @@ export function WorkoutLogger({
                     {ex.lastLoad.reps ? ` × ${ex.lastLoad.reps}` : ""}
                   </p>
                 )}
+                <LoadSuggestionNote suggestion={ex.suggestion} className="mt-2" />
                 <TechniqueHint technique={ex.technique} group={ex.group} className="mt-2" />
                 {ex.notes && <p className="mt-1 text-sm text-zinc-600">{ex.notes}</p>}
               </div>

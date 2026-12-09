@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Lock, Trophy } from "lucide-react";
+import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Lock, Share2, Trophy } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -142,6 +142,9 @@ async function StudentHome() {
                   {deadline && deadline.status === "ok" ? ` · ${deadlineLabel(deadline.days)}` : ""}
                 </p>
                 {plan.description && <p className="text-sm whitespace-pre-line text-zinc-500">{plan.description}</p>}
+                <Link href={`/aluno/ficha/${plan.id}`} className="mt-1 inline-flex items-center gap-1 text-sm text-brand-700 hover:underline">
+                  <Share2 className="size-3.5" /> Ver ficha completa / PDF
+                </Link>
               </div>
               {sessions.length === 0 ? (
                 <p className="text-sm text-zinc-500">Esta ficha ainda não tem treinos.</p>

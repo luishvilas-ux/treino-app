@@ -20,7 +20,7 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
   return (
     <div className="flex min-h-dvh">
       {/* Menu lateral (tablet/desktop) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-zinc-200 bg-white md:flex">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 print:!hidden flex-col border-r border-zinc-200 bg-white md:flex">
         <div className="flex h-16 items-center px-5">
           <Brand />
         </div>
@@ -36,21 +36,21 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col md:pl-64">
+      <div className="flex min-w-0 flex-1 flex-col md:pl-64 print:pl-0">
         {/* Topo (celular) */}
-        <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-zinc-200 bg-white/90 px-4 backdrop-blur md:hidden">
+        <header className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between border-b border-zinc-200 bg-white/90 px-4 backdrop-blur md:hidden">
           <Brand />
           <Suspense fallback={<Skeleton className="h-8 w-16" />}>
             <UserMenu compact />
           </Suspense>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-8 md:pb-12">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-8 md:pb-12 print:max-w-none print:p-0">{children}</main>
       </div>
 
       {/* Barra inferior (celular) */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         aria-label="Menu principal"
       >
         <Suspense fallback={<TrainerNavStatic variant="bottom" />}>

@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CheckCheck, History, Play } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
-import { getLastLoads, getSessionWithExercises } from "@/lib/student-data";
+import { getLastLoads, getLoadSuggestions, getSessionWithExercises } from "@/lib/student-data";
+import { LoadSuggestionNote } from "@/components/workout/load-suggestion";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,11 +33,18 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
   const session = await getSessionWithExercises(supabase, sessionId);
   if (!session) notFound();
 
-  const lastLoads = await getLastLoads(
-    supabase,
-    profile.id,
-    session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[],
-  );
+  const [lastLoads, suggestions] = await Promise.all([
+    getLastLoads(
+      supabase,
+      profile.id,
+      session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[],
+    ),
+    getLoadSuggestions(
+      supabase,
+      profile.id,
+      session.exercises.map((e) => ({ exerciseId: e.exercise?.id ?? null, sets: e.sets, repsMin: e.reps_min, repsMax: e.reps_max })),
+    ),
+  ]);
   const totalSets = session.exercises.reduce((n, e) => n + e.sets, 0);
   const groups = computeGroups(session.exercises);
 
@@ -86,6 +94,7 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
                         {last.reps_done ? ` × ${last.reps_done}` : ""}
                       </p>
                     )}
+                    <LoadSuggestionNote suggestion={ex ? suggestions.get(ex.id) : null} className="mt-2" />
                     <TechniqueHint technique={item.technique} group={group} className="mt-2" />
                     {item.notes && <p className="mt-1 text-sm text-zinc-500 italic">{item.notes}</p>}
                     {ex && <VideoButton url={ex.video_url} title={ex.name} tips={ex.execution_tips} className="mt-2" />}
