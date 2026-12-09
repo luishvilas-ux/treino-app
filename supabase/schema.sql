@@ -1,0 +1,931 @@
+-- =============================================================================
+--  App de Prescrição de Treinos — Schema do banco (Supabase / PostgreSQL)
+-- =============================================================================
+--  Como usar:
+--    1. No painel do Supabase, abra "SQL Editor" → "New query".
+--    2. Cole este arquivo inteiro e clique em "Run".
+--    3. Crie sua conta (Authentication → Users → "Add user") e promova-a a
+--       treinador (veja o bloco "PÓS-INSTALAÇÃO" no final do arquivo).
+--
+--  Visão geral do modelo:
+--
+--    auth.users (Supabase Auth)
+--        │ 1:1
+--    profiles ─────────────── role = 'trainer' | 'student'
+--        │  (student.trainer_id → trainer)
+--        │
+--        ├── exercises            (biblioteca do treinador)
+--        │
+--        └── workout_plans        (ficha de um aluno, criada por um treinador)
+--               └── workout_sessions      (Treino A, Treino B, ...)
+--                      └── session_exercises (exercício + séries/reps/descanso)
+--
+--    workout_logs   (uma execução de uma sessão pelo aluno: início, fim, RPE)
+--        └── set_logs   (cada série registrada: carga, reps, concluída)
+--
+--  Segurança:
+--    * RLS habilitado em TODAS as tabelas. Sem política = sem acesso.
+--    * Treinador só enxerga os alunos dele (profiles.trainer_id) e tudo que
+--      pertence a esses alunos.
+--    * Aluno só enxerga o próprio perfil, as próprias fichas ATIVAS e os
+--      próprios registros. Aluno inativo perde o acesso às fichas.
+--    * Funções auxiliares ficam no schema `private` (não exposto pela API).
+--
+--  O script é idempotente nas partes possíveis (create ... if not exists /
+--  create or replace), mas foi pensado para rodar em um projeto novo.
+-- =============================================================================
+
+
+-- -----------------------------------------------------------------------------
+-- 0. EXTENSÕES E SCHEMAS
+-- -----------------------------------------------------------------------------
+create extension if not exists pgcrypto;          -- gen_random_uuid()
+
+-- Schema privado para funções auxiliares de RLS. Ele NÃO é exposto pela API
+-- REST do Supabase (apenas "public" é), então ninguém chama essas funções
+-- diretamente via RPC.
+create schema if not exists private;
+grant usage on schema private to authenticated;
+
+
+-- -----------------------------------------------------------------------------
+-- 1. TIPOS
+-- -----------------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from pg_type where typname = 'user_role') then
+    create type public.user_role as enum ('trainer', 'student');
+  end if;
+end$$;
+
+
+-- -----------------------------------------------------------------------------
+-- 2. TABELAS
+-- -----------------------------------------------------------------------------
+
+-- 2.1 profiles ---------------------------------------------------------------
+-- Um registro por usuário do Supabase Auth. Criado automaticamente pelo
+-- trigger handle_new_user (seção 4).
+create table if not exists public.profiles (
+  id           uuid primary key references auth.users (id) on delete cascade,
+  role         public.user_role not null default 'student',
+  -- Treinador responsável (apenas para alunos). Para treinadores fica NULL.
+  trainer_id   uuid references public.profiles (id) on delete set null,
+  full_name    text not null default '',
+  email        text not null,
+  phone        text,
+  birth_date   date,
+  goal         text,              -- objetivo (hipertrofia, emagrecimento...)
+  notes        text,              -- observações / restrições físicas
+  is_active    boolean not null default true,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+
+  constraint profiles_trainer_has_no_trainer
+    check (role = 'student' or trainer_id is null),
+  constraint profiles_not_own_trainer
+    check (trainer_id is null or trainer_id <> id)
+);
+
+comment on table  public.profiles            is 'Perfil de cada usuário (treinador ou aluno).';
+comment on column public.profiles.trainer_id is 'Treinador responsável pelo aluno. NULL para treinadores.';
+comment on column public.profiles.notes      is 'Observações e restrições físicas do aluno (visível ao aluno e ao treinador).';
+comment on column public.profiles.is_active  is 'Aluno inativo não consegue ver fichas nem registrar treinos.';
+
+
+-- 2.2 exercises --------------------------------------------------------------
+-- Biblioteca reutilizável de exercícios de cada treinador.
+create table if not exists public.exercises (
+  id              uuid primary key default gen_random_uuid(),
+  trainer_id      uuid not null references public.profiles (id) on delete cascade,
+  name            text not null check (length(trim(name)) > 0),
+  muscle_group    text not null,   -- ex.: 'Peito', 'Costas', 'Quadríceps'
+  video_url       text,            -- link do YouTube
+  execution_tips  text,            -- dicas de execução
+  -- Em vez de apagar um exercício já usado em fichas/históricos, arquive-o.
+  is_archived     boolean not null default false,
+  created_at      timestamptz not null default now(),
+  updated_at      timestamptz not null default now()
+);
+
+comment on table  public.exercises             is 'Biblioteca de exercícios do treinador.';
+comment on column public.exercises.is_archived is 'Arquivado: some da biblioteca, mas continua nas fichas e históricos.';
+
+
+-- 2.3 workout_plans ----------------------------------------------------------
+-- A "ficha" de treino de um aluno (ex.: "Hipertrofia — Bloco 1").
+create table if not exists public.workout_plans (
+  id           uuid primary key default gen_random_uuid(),
+  trainer_id   uuid not null references public.profiles (id) on delete cascade,
+  student_id   uuid not null references public.profiles (id) on delete cascade,
+  name         text not null check (length(trim(name)) > 0),
+  description  text,
+  is_active    boolean not null default true,
+  start_date   date,
+  end_date     date,
+  created_at   timestamptz not null default now(),
+  updated_at   timestamptz not null default now(),
+
+  constraint workout_plans_dates check (end_date is null or start_date is null or end_date >= start_date)
+);
+
+comment on table  public.workout_plans           is 'Ficha de treino de um aluno.';
+comment on column public.workout_plans.is_active is 'Somente fichas ativas aparecem para o aluno.';
+
+
+-- 2.4 workout_sessions -------------------------------------------------------
+-- Divisões da ficha: Treino A, Treino B, Treino C...
+create table if not exists public.workout_sessions (
+  id          uuid primary key default gen_random_uuid(),
+  plan_id     uuid not null references public.workout_plans (id) on delete cascade,
+  name        text not null check (length(trim(name)) > 0),  -- 'Treino A'
+  description text,                                           -- 'Peito e tríceps'
+  position    integer not null default 0,                     -- ordem de exibição
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+
+comment on table public.workout_sessions is 'Sessões (dias) de uma ficha: Treino A, B, C...';
+
+
+-- 2.5 session_exercises ------------------------------------------------------
+-- Exercícios prescritos dentro de uma sessão, com os parâmetros.
+create table if not exists public.session_exercises (
+  id                 uuid primary key default gen_random_uuid(),
+  session_id         uuid not null references public.workout_sessions (id) on delete cascade,
+  -- RESTRICT: não deixa apagar da biblioteca um exercício em uso (use is_archived).
+  exercise_id        uuid not null references public.exercises (id) on delete restrict,
+  position           integer not null default 0,              -- ordem na sessão
+  sets               integer not null check (sets between 1 and 20),
+  reps_min           integer not null check (reps_min between 1 and 100),
+  reps_max           integer          check (reps_max between 1 and 100),  -- NULL = número fixo
+  rest_seconds       integer not null default 60 check (rest_seconds between 0 and 900),
+  suggested_load_kg  numeric(6,2)     check (suggested_load_kg >= 0),
+  notes              text,                                     -- ex.: 'cadência 3-0-1'
+  created_at         timestamptz not null default now(),
+  updated_at         timestamptz not null default now(),
+
+  constraint session_exercises_reps_range check (reps_max is null or reps_max >= reps_min)
+);
+
+comment on table  public.session_exercises          is 'Exercício prescrito em uma sessão (séries, faixa de reps, descanso, carga).';
+comment on column public.session_exercises.reps_min is 'Repetições mínimas da faixa (ex.: 8 em "8-12").';
+comment on column public.session_exercises.reps_max is 'Repetições máximas da faixa (ex.: 12 em "8-12"). NULL = número fixo.';
+
+
+-- 2.6 workout_logs -----------------------------------------------------------
+-- Cada vez que o aluno executa uma sessão. finished_at NULL = em andamento.
+create table if not exists public.workout_logs (
+  id                uuid primary key default gen_random_uuid(),
+  student_id        uuid not null references public.profiles (id) on delete cascade,
+  -- SET NULL: se a ficha/sessão for apagada, o histórico permanece.
+  plan_id           uuid references public.workout_plans (id) on delete set null,
+  session_id        uuid references public.workout_sessions (id) on delete set null,
+  -- Cópia do nome no momento do treino (preenchida por trigger), para o
+  -- histórico continuar legível mesmo se a sessão for renomeada/apagada.
+  session_name      text not null default '',
+  started_at        timestamptz not null default now(),
+  finished_at       timestamptz,
+  perceived_effort  smallint check (perceived_effort between 1 and 10),  -- RPE 1-10
+  comment           text,
+  created_at        timestamptz not null default now(),
+  updated_at        timestamptz not null default now(),
+
+  constraint workout_logs_finish_after_start check (finished_at is null or finished_at >= started_at)
+);
+
+comment on table  public.workout_logs                  is 'Execução de uma sessão pelo aluno (treino realizado).';
+comment on column public.workout_logs.finished_at      is 'NULL = treino em andamento. Preenchido ao clicar em "Finalizar Treino".';
+comment on column public.workout_logs.perceived_effort is 'Percepção de esforço (1 a 10) informada ao finalizar.';
+
+
+-- 2.7 set_logs ---------------------------------------------------------------
+-- Cada série registrada durante o treino.
+create table if not exists public.set_logs (
+  id                   uuid primary key default gen_random_uuid(),
+  workout_log_id       uuid not null references public.workout_logs (id) on delete cascade,
+  session_exercise_id  uuid references public.session_exercises (id) on delete set null,
+  -- Preenchidos por trigger a partir de session_exercise_id. Guardar o
+  -- exercício diretamente permite achar o "último peso" mesmo que a ficha
+  -- mude ou seja apagada.
+  exercise_id          uuid references public.exercises (id) on delete set null,
+  exercise_name        text not null default '',
+  set_number           integer not null check (set_number between 1 and 50),
+  load_kg              numeric(6,2) check (load_kg >= 0),
+  reps_done            integer      check (reps_done between 0 and 200),
+  completed            boolean not null default false,
+  completed_at         timestamptz,
+  created_at           timestamptz not null default now(),
+  updated_at           timestamptz not null default now(),
+
+  -- Uma linha por série de cada exercício em cada treino (permite upsert).
+  constraint set_logs_unique_set unique (workout_log_id, session_exercise_id, set_number)
+);
+
+comment on table public.set_logs is 'Séries registradas pelo aluno: carga, repetições e conclusão.';
+
+
+-- -----------------------------------------------------------------------------
+-- 3. ÍNDICES
+-- -----------------------------------------------------------------------------
+-- profiles: listar alunos de um treinador
+create index if not exists idx_profiles_trainer      on public.profiles (trainer_id) where trainer_id is not null;
+create unique index if not exists uq_profiles_email  on public.profiles (lower(email));
+
+-- exercises: biblioteca por treinador, filtro por grupo muscular, nome único
+create index if not exists idx_exercises_trainer_group on public.exercises (trainer_id, muscle_group);
+create unique index if not exists uq_exercises_trainer_name
+  on public.exercises (trainer_id, lower(name)) where not is_archived;
+
+-- workout_plans
+create index if not exists idx_plans_trainer        on public.workout_plans (trainer_id);
+create index if not exists idx_plans_student_active on public.workout_plans (student_id) where is_active;
+create index if not exists idx_plans_student        on public.workout_plans (student_id);
+
+-- sessions / exercícios da sessão (ordenados)
+create index if not exists idx_sessions_plan        on public.workout_sessions (plan_id, position);
+create index if not exists idx_session_ex_session   on public.session_exercises (session_id, position);
+create index if not exists idx_session_ex_exercise  on public.session_exercises (exercise_id);
+
+-- workout_logs: histórico do aluno (mais recentes primeiro)
+create index if not exists idx_logs_student_started on public.workout_logs (student_id, started_at desc);
+create index if not exists idx_logs_session         on public.workout_logs (session_id);
+create index if not exists idx_logs_plan            on public.workout_logs (plan_id);
+
+-- set_logs: séries de um treino e busca do "último peso" por exercício
+create index if not exists idx_set_logs_log         on public.set_logs (workout_log_id);
+create index if not exists idx_set_logs_exercise    on public.set_logs (exercise_id, completed_at desc) where completed;
+create index if not exists idx_set_logs_session_ex  on public.set_logs (session_exercise_id);
+
+
+-- -----------------------------------------------------------------------------
+-- 4. FUNÇÕES E TRIGGERS DE APOIO
+-- -----------------------------------------------------------------------------
+
+-- 4.1 updated_at automático ---------------------------------------------------
+create or replace function private.set_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+do $$
+declare t text;
+begin
+  foreach t in array array['profiles','exercises','workout_plans','workout_sessions',
+                           'session_exercises','workout_logs','set_logs']
+  loop
+    execute format('drop trigger if exists trg_%1$s_updated_at on public.%1$I', t);
+    execute format('create trigger trg_%1$s_updated_at before update on public.%1$I
+                    for each row execute function private.set_updated_at()', t);
+  end loop;
+end$$;
+
+
+-- 4.2 Criação automática do perfil ao cadastrar usuário no Auth ---------------
+-- O papel (role) e o treinador são lidos de raw_APP_meta_data, que só pode ser
+-- definido com a chave service_role (servidor) — nunca pelo próprio usuário no
+-- signup. Assim ninguém consegue se cadastrar como treinador.
+--
+-- Fluxo previsto para cadastrar um aluno (Etapa de telas, no servidor):
+--   supabase.auth.admin.createUser({
+--     email, email_confirm: true,
+--     app_metadata:  { role: 'student', trainer_id: '<uuid do treinador>' },
+--     user_metadata: { full_name: 'Nome do Aluno' }
+--   })
+-- e em seguida enviar um link de acesso (magic link / redefinição de senha).
+create or replace function private.handle_new_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_role    public.user_role := 'student';
+  v_trainer uuid;
+begin
+  if new.raw_app_meta_data ? 'role'
+     and new.raw_app_meta_data ->> 'role' in ('trainer', 'student') then
+    v_role := (new.raw_app_meta_data ->> 'role')::public.user_role;
+  end if;
+
+  if v_role = 'student' and new.raw_app_meta_data ? 'trainer_id' then
+    -- Só aceita se o id realmente for de um treinador.
+    select p.id into v_trainer
+      from public.profiles p
+     where p.id = (new.raw_app_meta_data ->> 'trainer_id')::uuid
+       and p.role = 'trainer';
+  end if;
+
+  insert into public.profiles (id, role, trainer_id, full_name, email)
+  values (
+    new.id,
+    v_role,
+    v_trainer,
+    coalesce(new.raw_user_meta_data ->> 'full_name', ''),
+    coalesce(new.email, '')
+  );
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_created on auth.users;
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute function private.handle_new_user();
+
+-- Mantém profiles.email sincronizado se o e-mail mudar no Auth.
+create or replace function private.handle_user_email_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.profiles set email = coalesce(new.email, '') where id = new.id;
+  return new;
+end;
+$$;
+
+drop trigger if exists on_auth_user_email_changed on auth.users;
+create trigger on_auth_user_email_changed
+  after update of email on auth.users
+  for each row when (old.email is distinct from new.email)
+  execute function private.handle_user_email_change();
+
+
+-- 4.3 Funções auxiliares de RLS ----------------------------------------------
+-- SECURITY DEFINER: leem as tabelas sem passar pelo RLS (evita recursão de
+-- políticas) — por isso cada uma implementa a regra completa.
+-- STABLE + "(select auth.uid())" nas políticas = avaliado uma vez por query.
+
+-- Usuário logado é um treinador ativo?
+create or replace function private.is_trainer()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+     where id = (select auth.uid()) and role = 'trainer' and is_active
+  );
+$$;
+
+-- Usuário logado é um aluno ativo?
+create or replace function private.is_active_student()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.profiles
+     where id = (select auth.uid()) and role = 'student' and is_active
+  );
+$$;
+
+-- Treinador do usuário logado (NULL se for treinador ou sem vínculo).
+create or replace function private.my_trainer_id()
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select trainer_id from public.profiles where id = (select auth.uid());
+$$;
+
+-- O aluno p_student pertence ao treinador logado?
+create or replace function private.is_my_student(p_student uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_trainer() and exists (
+    select 1 from public.profiles
+     where id = p_student and role = 'student' and trainer_id = (select auth.uid())
+  );
+$$;
+
+-- O treinador logado pode gerenciar a ficha p_plan?
+create or replace function private.can_manage_plan(p_plan uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_trainer() and exists (
+    select 1 from public.workout_plans
+     where id = p_plan and trainer_id = (select auth.uid())
+  );
+$$;
+
+-- O usuário logado pode VER a ficha p_plan?
+--   treinador dono  OU  aluno ativo dono de uma ficha ativa
+create or replace function private.can_view_plan(p_plan uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.can_manage_plan(p_plan)
+      or (private.is_active_student() and exists (
+            select 1 from public.workout_plans
+             where id = p_plan and student_id = (select auth.uid()) and is_active
+         ));
+$$;
+
+-- Ficha da sessão p_session (atalho usado nas políticas de session_exercises).
+create or replace function private.plan_of_session(p_session uuid)
+returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select plan_id from public.workout_sessions where id = p_session;
+$$;
+
+-- O usuário logado é o aluno (ativo) dono do treino realizado p_log?
+create or replace function private.owns_workout_log(p_log uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.is_active_student() and exists (
+    select 1 from public.workout_logs
+     where id = p_log and student_id = (select auth.uid())
+  );
+$$;
+
+-- O usuário logado pode VER o treino realizado p_log? (dono ou seu treinador)
+create or replace function private.can_view_workout_log(p_log uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select exists (
+    select 1 from public.workout_logs l
+     where l.id = p_log
+       and (l.student_id = (select auth.uid()) or private.is_my_student(l.student_id))
+  );
+$$;
+
+grant execute on all functions in schema private to authenticated;
+
+
+-- 4.4 Proteção de colunas sensíveis em profiles --------------------------------
+-- RLS controla QUAIS LINHAS podem ser alteradas; este trigger controla QUAIS
+-- COLUNAS. Alterações feitas pelo SQL Editor / service_role (auth.uid() nulo)
+-- passam livremente.
+create or replace function private.protect_profile_columns()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_uid uuid := (select auth.uid());
+begin
+  if v_uid is null then
+    return new;  -- service_role / SQL Editor
+  end if;
+
+  if new.id         is distinct from old.id
+  or new.role       is distinct from old.role
+  or new.trainer_id is distinct from old.trainer_id
+  or new.email      is distinct from old.email
+  or new.created_at is distinct from old.created_at then
+    raise exception 'Não é permitido alterar id, papel, treinador ou e-mail do perfil.'
+      using errcode = '42501';
+  end if;
+
+  -- Editando o próprio perfil: não pode mudar status, objetivo ou restrições
+  -- (quem define isso é o treinador).
+  if v_uid = old.id and (
+       new.is_active is distinct from old.is_active
+    or (old.role = 'student' and (new.goal  is distinct from old.goal
+                               or new.notes is distinct from old.notes))
+  ) then
+    raise exception 'Somente o treinador pode alterar status, objetivo e observações.'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_profiles_protect on public.profiles;
+create trigger trg_profiles_protect
+  before update on public.profiles
+  for each row execute function private.protect_profile_columns();
+
+
+-- 4.5 Consistência das fichas -------------------------------------------------
+-- trainer_id da ficha é sempre o treinador do aluno e o exercício usado deve
+-- ser da biblioteca desse mesmo treinador.
+create or replace function private.check_session_exercise()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not exists (
+    select 1
+      from public.workout_sessions s
+      join public.workout_plans   p on p.id = s.plan_id
+      join public.exercises       e on e.trainer_id = p.trainer_id
+     where s.id = new.session_id and e.id = new.exercise_id
+  ) then
+    raise exception 'O exercício precisa pertencer à biblioteca do treinador da ficha.'
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_session_exercises_check on public.session_exercises;
+create trigger trg_session_exercises_check
+  before insert or update of session_id, exercise_id on public.session_exercises
+  for each row execute function private.check_session_exercise();
+
+
+-- 4.6 Preenchimento automático dos registros de treino ------------------------
+-- workout_logs: copia plan_id e session_name a partir da sessão.
+create or replace function private.fill_workout_log()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.session_id is not null
+     and (tg_op = 'INSERT' or new.session_id is distinct from old.session_id) then
+    select s.plan_id, s.name
+      into new.plan_id, new.session_name
+      from public.workout_sessions s
+     where s.id = new.session_id;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_workout_logs_fill on public.workout_logs;
+create trigger trg_workout_logs_fill
+  before insert or update of session_id on public.workout_logs
+  for each row execute function private.fill_workout_log();
+
+-- set_logs: copia exercise_id/exercise_name, valida que o exercício pertence à
+-- sessão do treino e carimba completed_at.
+create or replace function private.fill_set_log()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.session_exercise_id is not null
+     and (tg_op = 'INSERT' or new.session_exercise_id is distinct from old.session_exercise_id) then
+    select se.exercise_id, e.name
+      into new.exercise_id, new.exercise_name
+      from public.session_exercises se
+      join public.exercises e    on e.id = se.exercise_id
+      join public.workout_logs l on l.session_id = se.session_id
+     where se.id = new.session_exercise_id
+       and l.id  = new.workout_log_id;
+
+    if new.exercise_id is null then
+      raise exception 'Este exercício não faz parte da sessão deste treino.'
+        using errcode = '23514';
+    end if;
+  end if;
+
+  if new.completed and new.completed_at is null then
+    new.completed_at := now();
+  elsif not new.completed then
+    new.completed_at := null;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_set_logs_fill on public.set_logs;
+create trigger trg_set_logs_fill
+  before insert or update on public.set_logs
+  for each row execute function private.fill_set_log();
+
+
+-- -----------------------------------------------------------------------------
+-- 5. ROW LEVEL SECURITY
+-- -----------------------------------------------------------------------------
+alter table public.profiles          enable row level security;
+alter table public.exercises         enable row level security;
+alter table public.workout_plans     enable row level security;
+alter table public.workout_sessions  enable row level security;
+alter table public.session_exercises enable row level security;
+alter table public.workout_logs      enable row level security;
+alter table public.set_logs          enable row level security;
+
+-- Usuários não logados (anon) não acessam nada.
+revoke all on public.profiles, public.exercises, public.workout_plans,
+              public.workout_sessions, public.session_exercises,
+              public.workout_logs, public.set_logs
+  from anon;
+
+
+-- 5.1 profiles ---------------------------------------------------------------
+-- INSERT: nenhuma política → só o trigger handle_new_user cria perfis.
+-- DELETE: nenhuma política → remover o usuário no Auth apaga o perfil (cascade).
+drop policy if exists "profiles: ver o próprio"           on public.profiles;
+drop policy if exists "profiles: treinador vê seus alunos" on public.profiles;
+drop policy if exists "profiles: aluno vê seu treinador"   on public.profiles;
+drop policy if exists "profiles: editar o próprio"         on public.profiles;
+drop policy if exists "profiles: treinador edita alunos"   on public.profiles;
+
+create policy "profiles: ver o próprio"
+  on public.profiles for select to authenticated
+  using (id = (select auth.uid()));
+
+create policy "profiles: treinador vê seus alunos"
+  on public.profiles for select to authenticated
+  using (private.is_my_student(id));
+
+create policy "profiles: aluno vê seu treinador"
+  on public.profiles for select to authenticated
+  using (id = private.my_trainer_id());
+
+create policy "profiles: editar o próprio"
+  on public.profiles for update to authenticated
+  using      (id = (select auth.uid()))
+  with check (id = (select auth.uid()));
+
+create policy "profiles: treinador edita alunos"
+  on public.profiles for update to authenticated
+  using      (private.is_my_student(id))
+  with check (private.is_my_student(id));
+
+
+-- 5.2 exercises --------------------------------------------------------------
+drop policy if exists "exercises: treinador gerencia os seus" on public.exercises;
+drop policy if exists "exercises: aluno vê os do treinador"   on public.exercises;
+
+create policy "exercises: treinador gerencia os seus"
+  on public.exercises for all to authenticated
+  using      (trainer_id = (select auth.uid()) and private.is_trainer())
+  with check (trainer_id = (select auth.uid()) and private.is_trainer());
+
+-- Aluno ativo lê a biblioteca do seu treinador (para nome, vídeo e dicas).
+create policy "exercises: aluno vê os do treinador"
+  on public.exercises for select to authenticated
+  using (private.is_active_student() and trainer_id = private.my_trainer_id());
+
+
+-- 5.3 workout_plans ----------------------------------------------------------
+drop policy if exists "plans: treinador gerencia as de seus alunos" on public.workout_plans;
+drop policy if exists "plans: aluno vê as próprias ativas"         on public.workout_plans;
+
+create policy "plans: treinador gerencia as de seus alunos"
+  on public.workout_plans for all to authenticated
+  using      (trainer_id = (select auth.uid()) and private.is_trainer())
+  with check (trainer_id = (select auth.uid()) and private.is_my_student(student_id));
+
+create policy "plans: aluno vê as próprias ativas"
+  on public.workout_plans for select to authenticated
+  using (student_id = (select auth.uid()) and is_active and private.is_active_student());
+
+
+-- 5.4 workout_sessions -------------------------------------------------------
+drop policy if exists "sessions: ver"               on public.workout_sessions;
+drop policy if exists "sessions: treinador insere"  on public.workout_sessions;
+drop policy if exists "sessions: treinador altera"  on public.workout_sessions;
+drop policy if exists "sessions: treinador remove"  on public.workout_sessions;
+
+create policy "sessions: ver"
+  on public.workout_sessions for select to authenticated
+  using (private.can_view_plan(plan_id));
+
+create policy "sessions: treinador insere"
+  on public.workout_sessions for insert to authenticated
+  with check (private.can_manage_plan(plan_id));
+
+create policy "sessions: treinador altera"
+  on public.workout_sessions for update to authenticated
+  using      (private.can_manage_plan(plan_id))
+  with check (private.can_manage_plan(plan_id));
+
+create policy "sessions: treinador remove"
+  on public.workout_sessions for delete to authenticated
+  using (private.can_manage_plan(plan_id));
+
+
+-- 5.5 session_exercises ------------------------------------------------------
+drop policy if exists "session_ex: ver"              on public.session_exercises;
+drop policy if exists "session_ex: treinador insere" on public.session_exercises;
+drop policy if exists "session_ex: treinador altera" on public.session_exercises;
+drop policy if exists "session_ex: treinador remove" on public.session_exercises;
+
+create policy "session_ex: ver"
+  on public.session_exercises for select to authenticated
+  using (private.can_view_plan(private.plan_of_session(session_id)));
+
+create policy "session_ex: treinador insere"
+  on public.session_exercises for insert to authenticated
+  with check (private.can_manage_plan(private.plan_of_session(session_id)));
+
+create policy "session_ex: treinador altera"
+  on public.session_exercises for update to authenticated
+  using      (private.can_manage_plan(private.plan_of_session(session_id)))
+  with check (private.can_manage_plan(private.plan_of_session(session_id)));
+
+create policy "session_ex: treinador remove"
+  on public.session_exercises for delete to authenticated
+  using (private.can_manage_plan(private.plan_of_session(session_id)));
+
+
+-- 5.6 workout_logs -----------------------------------------------------------
+-- Aluno: cria/edita/apaga os próprios treinos (só em sessões de fichas ativas
+--        dele). Treinador: apenas leitura dos treinos dos seus alunos.
+drop policy if exists "logs: aluno vê os próprios"          on public.workout_logs;
+drop policy if exists "logs: treinador vê os dos alunos"    on public.workout_logs;
+drop policy if exists "logs: aluno inicia treino"           on public.workout_logs;
+drop policy if exists "logs: aluno atualiza os próprios"    on public.workout_logs;
+drop policy if exists "logs: aluno apaga os próprios"       on public.workout_logs;
+
+create policy "logs: aluno vê os próprios"
+  on public.workout_logs for select to authenticated
+  using (student_id = (select auth.uid()));
+
+create policy "logs: treinador vê os dos alunos"
+  on public.workout_logs for select to authenticated
+  using (private.is_my_student(student_id));
+
+create policy "logs: aluno inicia treino"
+  on public.workout_logs for insert to authenticated
+  with check (
+    student_id = (select auth.uid())
+    and private.is_active_student()
+    and private.can_view_plan(private.plan_of_session(session_id))
+  );
+
+create policy "logs: aluno atualiza os próprios"
+  on public.workout_logs for update to authenticated
+  using      (student_id = (select auth.uid()) and private.is_active_student())
+  with check (student_id = (select auth.uid()));
+
+create policy "logs: aluno apaga os próprios"
+  on public.workout_logs for delete to authenticated
+  using (student_id = (select auth.uid()) and private.is_active_student());
+
+
+-- 5.7 set_logs ---------------------------------------------------------------
+drop policy if exists "sets: ver"                   on public.set_logs;
+drop policy if exists "sets: aluno registra"        on public.set_logs;
+drop policy if exists "sets: aluno altera"          on public.set_logs;
+drop policy if exists "sets: aluno remove"          on public.set_logs;
+
+create policy "sets: ver"
+  on public.set_logs for select to authenticated
+  using (private.can_view_workout_log(workout_log_id));
+
+create policy "sets: aluno registra"
+  on public.set_logs for insert to authenticated
+  with check (private.owns_workout_log(workout_log_id));
+
+create policy "sets: aluno altera"
+  on public.set_logs for update to authenticated
+  using      (private.owns_workout_log(workout_log_id))
+  with check (private.owns_workout_log(workout_log_id));
+
+create policy "sets: aluno remove"
+  on public.set_logs for delete to authenticated
+  using (private.owns_workout_log(workout_log_id));
+
+
+-- -----------------------------------------------------------------------------
+-- 6. VIEWS E FUNÇÕES PARA O APP
+-- -----------------------------------------------------------------------------
+
+-- 6.1 Último peso usado por exercício ----------------------------------------
+-- Para cada (aluno, exercício): a série concluída mais recente, considerando
+-- apenas treinos FINALIZADOS. security_invoker = true faz a view respeitar o
+-- RLS de quem consulta (aluno vê só o dele; treinador vê dos seus alunos).
+--
+-- Uso no app (aluno):
+--   supabase.from('last_exercise_loads').select('*').in('exercise_id', ids)
+create or replace view public.last_exercise_loads
+with (security_invoker = true) as
+select distinct on (l.student_id, s.exercise_id)
+       l.student_id,
+       s.exercise_id,
+       s.load_kg,
+       s.reps_done,
+       s.completed_at as performed_at,
+       l.id           as workout_log_id
+  from public.set_logs     s
+  join public.workout_logs l on l.id = s.workout_log_id
+ where s.completed
+   and s.load_kg is not null
+   and s.exercise_id is not null
+   and l.finished_at is not null
+ order by l.student_id, s.exercise_id, s.completed_at desc, s.set_number desc;
+
+comment on view public.last_exercise_loads is 'Última carga registrada por aluno e exercício (respeita RLS).';
+
+revoke all on public.last_exercise_loads from anon;
+grant select on public.last_exercise_loads to authenticated;
+
+
+-- 6.2 Duplicar ficha para outro aluno -----------------------------------------
+-- Copia a ficha com todas as sessões e exercícios. SECURITY INVOKER: roda com
+-- as permissões de quem chama, então o RLS garante que o treinador só copia
+-- fichas dele para alunos dele. A cópia nasce INATIVA para revisão.
+--
+-- Uso no app:
+--   supabase.rpc('duplicate_workout_plan', {
+--     p_plan_id: '...', p_target_student_id: '...', p_new_name: 'Ficha do João'
+--   })
+create or replace function public.duplicate_workout_plan(
+  p_plan_id            uuid,
+  p_target_student_id  uuid,
+  p_new_name           text default null
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_plan     public.workout_plans%rowtype;
+  v_new_plan uuid;
+  v_session  record;
+  v_new_sess uuid;
+begin
+  if not private.can_manage_plan(p_plan_id) then
+    raise exception 'Ficha não encontrada ou sem permissão.' using errcode = '42501';
+  end if;
+  if not private.is_my_student(p_target_student_id) then
+    raise exception 'Aluno de destino não encontrado ou sem permissão.' using errcode = '42501';
+  end if;
+
+  select * into v_plan from public.workout_plans where id = p_plan_id;
+
+  insert into public.workout_plans (trainer_id, student_id, name, description, is_active)
+  values (v_plan.trainer_id, p_target_student_id,
+          coalesce(nullif(trim(p_new_name), ''), v_plan.name),
+          v_plan.description, false)
+  returning id into v_new_plan;
+
+  for v_session in
+    select * from public.workout_sessions where plan_id = p_plan_id order by position
+  loop
+    insert into public.workout_sessions (plan_id, name, description, position)
+    values (v_new_plan, v_session.name, v_session.description, v_session.position)
+    returning id into v_new_sess;
+
+    insert into public.session_exercises
+      (session_id, exercise_id, position, sets, reps_min, reps_max,
+       rest_seconds, suggested_load_kg, notes)
+    select v_new_sess, exercise_id, position, sets, reps_min, reps_max,
+           rest_seconds, suggested_load_kg, notes
+      from public.session_exercises
+     where session_id = v_session.id;
+  end loop;
+
+  return v_new_plan;
+end;
+$$;
+
+revoke all on function public.duplicate_workout_plan(uuid, uuid, text) from public, anon;
+grant execute on function public.duplicate_workout_plan(uuid, uuid, text) to authenticated;
+
+
+-- =============================================================================
+--  PÓS-INSTALAÇÃO (rode manualmente, uma vez)
+-- =============================================================================
+--  1. Crie seu usuário em Authentication → Users → "Add user".
+--  2. Promova-o a treinador (troque o e-mail):
+--
+--       update public.profiles
+--          set role = 'trainer', full_name = 'Seu Nome'
+--        where email = 'voce@exemplo.com';
+--
+--  3. Recomendado: em Authentication → Sign In / Providers, desative
+--     "Allow new users to sign up". Os alunos serão cadastrados pelo
+--     treinador dentro do app (via service_role no servidor).
+-- =============================================================================
