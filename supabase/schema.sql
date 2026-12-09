@@ -648,6 +648,24 @@ revoke all on public.profiles, public.exercises, public.workout_plans,
               public.workout_logs, public.set_logs
   from anon;
 
+-- Permissões de tabela explícitas. Projetos novos do Supabase podem não
+-- conceder acesso automático às tabelas criadas via SQL ("expose new tables"
+-- desligado). Sem estes GRANTs a API responde "permission denied" mesmo com
+-- RLS correto. O RLS continua decidindo QUAIS LINHAS cada usuário acessa.
+grant usage on schema public to authenticated, service_role;
+grant select, insert, update, delete
+   on public.profiles, public.exercises, public.workout_plans,
+      public.workout_sessions, public.session_exercises,
+      public.workout_logs, public.set_logs
+   to authenticated;
+-- service_role (chave secreta, só no servidor) ignora o RLS, mas ainda
+-- precisa de permissão de tabela.
+grant all
+   on public.profiles, public.exercises, public.workout_plans,
+      public.workout_sessions, public.session_exercises,
+      public.workout_logs, public.set_logs
+   to service_role;
+
 
 -- 5.1 profiles ---------------------------------------------------------------
 -- INSERT: nenhuma política → só o trigger handle_new_user cria perfis.
