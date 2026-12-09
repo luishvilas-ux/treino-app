@@ -18,7 +18,7 @@ export const metadata: Metadata = { title: "Montar ficha" };
 export default function PlanPage({ params, searchParams }: PageProps<"/treinador/fichas/[id]">) {
   return (
     <Suspense fallback={<ListSkeleton rows={6} />}>
-      <PlanLoader params={params} searchParams={searchParams as Promise<{ copiada?: string }>} />
+      <PlanLoader params={params} searchParams={searchParams as Promise<{ copiada?: string; ia?: string }>} />
     </Suspense>
   );
 }
@@ -28,9 +28,9 @@ async function PlanLoader({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ copiada?: string }>;
+  searchParams: Promise<{ copiada?: string; ia?: string }>;
 }) {
-  const [{ id }, { copiada }] = await Promise.all([params, searchParams]);
+  const [{ id }, { copiada, ia }] = await Promise.all([params, searchParams]);
   const { supabase } = await requireTrainer();
 
   const [{ data: plan }, { data: library }, { data: students }] = await Promise.all([
@@ -95,6 +95,14 @@ async function PlanLoader({
       />
 
       <div className="flex flex-col gap-4">
+        {ia && (
+          <FormMessage
+            state={{
+              success:
+                "Ficha gerada pela IA! Ela está inativa: revise exercícios, séries e cargas, ajuste o que quiser e ative quando estiver pronta.",
+            }}
+          />
+        )}
         {copiada && (
           <FormMessage state={{ success: "Ficha duplicada! Ela foi criada como inativa: revise e ative quando estiver pronta." }} />
         )}

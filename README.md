@@ -58,6 +58,12 @@ Acesse http://localhost:3000.
 
 4. No **Início** e na página de cada aluno aparecem os últimos treinos; toque num treino para ver cada série, carga e repetição registradas.
 
+### Gerar ficha com IA (opcional)
+
+Em **Fichas → Gerar com IA**, escolha o aluno, o número de sessões, o nível, o tempo e os equipamentos. A IA (Claude, da Anthropic) monta um rascunho usando o objetivo, as restrições e a idade do aluno (nome, e-mail e telefone **não** são enviados) e a sua biblioteca de exercícios. A ficha nasce **inativa**: revise, ajuste e ative.
+
+Para ligar: crie uma chave em **console.anthropic.com** (é preciso colocar créditos; cada ficha custa poucos centavos de dólar), cadastre na Vercel como `ANTHROPIC_API_KEY` (deixe marcada como secreta/Sensitive) e faça um novo deploy.
+
 ## Como usar (aluno)
 
 1. Entre com o e-mail e a senha que o treinador enviou.

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Cake, Target } from "lucide-react";
+import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, Cake, Target } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -81,6 +81,9 @@ async function StudentDetail({
           <>
             <Link href={`/treinador/alunos/${id}/editar`} className={buttonVariants({ variant: "outline" })}>
               <Pencil /> Editar
+            </Link>
+            <Link href={`/treinador/fichas/ia?aluno=${id}`} className={buttonVariants({ variant: "outline" })}>
+              <Sparkles /> Gerar com IA
             </Link>
             <Link href={`/treinador/fichas/nova?aluno=${id}`} className={buttonVariants()}>
               <Plus /> Nova ficha

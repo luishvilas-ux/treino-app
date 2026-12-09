@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, ClipboardList, Plus } from "lucide-react";
+import { ChevronRight, ClipboardList, Plus, Sparkles } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -22,9 +22,14 @@ export default function PlansPage({ searchParams }: PageProps<"/treinador/fichas
       <PageHeader
         title="Fichas de treino"
         actions={
-          <Link href="/treinador/fichas/nova" className={buttonVariants()}>
-            <Plus /> Nova ficha
-          </Link>
+          <>
+            <Link href="/treinador/fichas/ia" className={buttonVariants({ variant: "outline" })}>
+              <Sparkles /> Gerar com IA
+            </Link>
+            <Link href="/treinador/fichas/nova" className={buttonVariants()}>
+              <Plus /> Nova ficha
+            </Link>
+          </>
         }
       />
       <Suspense fallback={<ListSkeleton rows={5} />}>

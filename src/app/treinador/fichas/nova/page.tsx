@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
+import { Sparkles } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,6 +49,15 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
   return (
     <Card>
       <CardContent>
+        <Link
+          href={`/treinador/fichas/ia${aluno ? `?aluno=${aluno}` : ""}`}
+          className="mb-5 flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-3 text-sm text-brand-800 hover:bg-brand-100"
+        >
+          <Sparkles className="size-5 shrink-0" />
+          <span>
+            <strong>Quer ajuda?</strong> Gere um rascunho da ficha com IA a partir do perfil do aluno.
+          </span>
+        </Link>
         <PlanForm
           action={createPlan}
           students={students}
