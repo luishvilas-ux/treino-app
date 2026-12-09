@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import type { Metadata } from "next";
-import { Archive, Dumbbell, PlayCircle, Plus, Search } from "lucide-react";
+import { Archive, Dumbbell, Library, PlayCircle, Plus, Search } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,9 +24,14 @@ export default function ExercisesPage({ searchParams }: PageProps<"/treinador/ex
         title="Biblioteca de exercícios"
         description="Cadastre uma vez e reutilize em todas as fichas."
         actions={
-          <Link href="/treinador/exercicios/novo" className={buttonVariants()}>
-            <Plus /> Novo exercício
-          </Link>
+          <>
+            <Link href="/treinador/exercicios/banco" className={buttonVariants({ variant: "outline" })}>
+              <Library /> Banco de exercícios
+            </Link>
+            <Link href="/treinador/exercicios/novo" className={buttonVariants()}>
+              <Plus /> Novo exercício
+            </Link>
+          </>
         }
       />
       <Suspense fallback={<ListSkeleton rows={6} />}>
@@ -104,7 +109,7 @@ async function ExerciseLibrary({ searchParams }: { searchParams: Promise<Search>
           title={exercises.length === 0 && !showArchived ? "Sua biblioteca está vazia" : "Nenhum exercício encontrado"}
           description={
             exercises.length === 0 && !showArchived
-              ? "Cadastre os exercícios que você usa com mais frequência."
+              ? "Importe exercícios prontos do banco (com dicas de execução) ou cadastre os seus."
               : showArchived
                 ? "Nenhum exercício arquivado com esses filtros."
                 : "Tente outro termo ou grupo muscular."
@@ -112,9 +117,14 @@ async function ExerciseLibrary({ searchParams }: { searchParams: Promise<Search>
           action={
             exercises.length === 0 &&
             !showArchived && (
-              <Link href="/treinador/exercicios/novo" className={buttonVariants()}>
-                <Plus /> Novo exercício
-              </Link>
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/treinador/exercicios/banco" className={buttonVariants()}>
+                  <Library /> Importar do banco
+                </Link>
+                <Link href="/treinador/exercicios/novo" className={buttonVariants({ variant: "outline" })}>
+                  <Plus /> Novo exercício
+                </Link>
+              </div>
             )
           }
         />

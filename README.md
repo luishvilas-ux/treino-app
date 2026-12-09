@@ -48,7 +48,7 @@ Acesse http://localhost:3000.
 
 ## Como usar (treinador)
 
-1. **Exercícios** → cadastre sua biblioteca (nome, grupo muscular, link do YouTube, dicas).
+1. **Exercícios** → toque em **Banco de exercícios** para importar exercícios prontos (com dicas de execução) ou cadastre os seus. Para colocar vídeo, edite o exercício: há um atalho que busca o vídeo no YouTube.
 2. **Alunos → Novo aluno** → defina e-mail e senha inicial (botão de varinha gera uma senha). Envie esses dados ao aluno.
 3. **Fichas → Nova ficha** → escolha o aluno e quantas sessões (A, B, C...). No construtor:
    - toque em **Adicionar exercícios** e selecione vários de uma vez (entram na ordem em que você tocar);

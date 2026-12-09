@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
-import { Loader2 } from "lucide-react";
+import { Loader2, Search } from "lucide-react";
 import { fieldValue, type ActionState } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import type { Exercise } from "@/lib/database.types";
 import { getYouTubeId, MUSCLE_GROUPS } from "@/lib/utils";
+import { youtubeSearchUrl } from "@/lib/exercise-catalog";
 import { Field, Input, Textarea } from "@/components/ui/input";
 import { buttonVariants } from "@/components/ui/button";
 import { FormMessage } from "@/components/ui/form-message";
@@ -59,6 +60,7 @@ function ExerciseFields({
   const fe = state.fieldErrors ?? {};
   const [videoUrl, setVideoUrl] = useState(fieldValue(state, "video_url", exercise?.video_url));
   const videoId = getYouTubeId(videoUrl);
+  const [name, setName] = useState(fieldValue(state, "name", exercise?.name));
 
   return (
     <Card>
@@ -67,7 +69,8 @@ function ExerciseFields({
           <Input
             id="name"
             name="name"
-            defaultValue={fieldValue(state, "name", exercise?.name)}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
             placeholder="Ex.: Supino reto com barra"
             required
             autoFocus={!exercise}
@@ -108,6 +111,16 @@ function ExerciseFields({
             aria-invalid={!!fe.video_url}
           />
         </Field>
+        {!videoId && name.trim().length > 2 && (
+          <a
+            href={youtubeSearchUrl(name)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="-mt-2 inline-flex w-fit items-center gap-1.5 text-sm text-brand-700 hover:underline"
+          >
+            <Search className="size-4" /> Procurar vídeo de &quot;{name.trim()}&quot; no YouTube
+          </a>
+        )}
         {videoId && (
           <div className="overflow-hidden rounded-lg border border-zinc-200">
             <iframe

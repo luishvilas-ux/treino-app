@@ -7,6 +7,7 @@ import { requireTrainer } from "@/lib/dal";
 import { dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
 import { formToObject, optionalText } from "@/lib/validation/common";
 import { getYouTubeId } from "@/lib/utils";
+import { EXERCISE_CATALOG, normalizeName } from "@/lib/exercise-catalog";
 
 const FIELDS = ["name", "muscle_group", "video_url", "execution_tips"] as const;
 
@@ -83,4 +84,56 @@ export async function deleteExercise(id: string): Promise<ActionState> {
 
   revalidate();
   redirect("/treinador/exercicios");
+}
+
+/**
+ * Importa exercícios do banco pronto para a biblioteca do treinador.
+ * Pula os que já existem (mesmo nome) e reativa os que estavam arquivados.
+ */
+export async function importCatalogExercises(names: string[]): Promise<ActionState> {
+  const { profile, supabase } = await requireTrainer();
+  const wanted = new Set(names.map(normalizeName));
+  const items = EXERCISE_CATALOG.filter((e) => wanted.has(normalizeName(e.name)));
+  if (!items.length) return { error: "Selecione pelo menos um exercício." };
+
+  const { data: existing, error: readError } = await supabase.from("exercises").select("id, name, is_archived");
+  if (readError) return { error: dbErrorMessage(readError) };
+  const byName = new Map((existing ?? []).map((e) => [normalizeName(e.name), e]));
+
+  const toInsert = items.filter((e) => !byName.has(normalizeName(e.name)));
+  const toRestore = items
+    .map((e) => byName.get(normalizeName(e.name)))
+    .filter((e): e is NonNullable<typeof e> => Boolean(e?.is_archived));
+
+  if (toInsert.length) {
+    const { error } = await supabase.from("exercises").insert(
+      toInsert.map((e) => ({
+        trainer_id: profile.id,
+        name: e.name,
+        muscle_group: e.muscle_group,
+        execution_tips: e.tips,
+      })),
+    );
+    if (error) return { error: dbErrorMessage(error) };
+  }
+  if (toRestore.length) {
+    const { error } = await supabase
+      .from("exercises")
+      .update({ is_archived: false })
+      .in(
+        "id",
+        toRestore.map((e) => e.id),
+      );
+    if (error) return { error: dbErrorMessage(error) };
+  }
+
+  revalidate();
+  const added = toInsert.length + toRestore.length;
+  const skipped = items.length - added;
+  if (!added) return { success: "Todos os selecionados já estavam na sua biblioteca." };
+  return {
+    success: `${added} ${added === 1 ? "exercício adicionado" : "exercícios adicionados"} à sua biblioteca.${
+      skipped ? ` ${skipped} já existia${skipped === 1 ? "" : "m"}.` : ""
+    }`,
+  };
 }

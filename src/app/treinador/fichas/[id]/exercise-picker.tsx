@@ -110,8 +110,8 @@ export function ExercisePicker({
         {library.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-8 text-center text-sm text-zinc-500">
             Sua biblioteca de exercícios está vazia.
-            <Link href="/treinador/exercicios/novo" className={buttonVariants({ size: "sm" })}>
-              Cadastrar exercícios
+            <Link href="/treinador/exercicios/banco" className={buttonVariants({ size: "sm" })}>
+              Importar do banco de exercícios
             </Link>
           </div>
         ) : filtered.length === 0 ? (
