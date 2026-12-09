@@ -52,3 +52,8 @@ export function fieldValue(state: ActionState, name: string, fallback?: string |
   if (state.values) return state.values[name] ?? "";
   return fallback === null || fallback === undefined ? "" : String(fallback);
 }
+
+/** Erro do Supabase/PostgREST quando uma coluna ainda não existe no banco. */
+export function isMissingColumn(error: { code?: string } | null | undefined) {
+  return error?.code === "PGRST204" || error?.code === "42703";
+}

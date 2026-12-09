@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { requireTrainer } from "@/lib/dal";
-import { dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
+import { isMissingColumn, dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
 import { formToObject, optionalText, requiredNumber, uuid } from "@/lib/validation/common";
 import { AiPlanError, generatePlan, isAiConfigured } from "@/lib/ai/plan-generator";
 
@@ -172,7 +172,14 @@ export async function generatePlanWithAI(_prev: ActionState, formData: FormData)
     return { ...r, position };
   });
   if (positioned.length) {
-    const { error } = await supabase.from("session_exercises").insert(positioned);
+    let { error } = await supabase.from("session_exercises").insert(positioned);
+    // Banco ainda sem a coluna "technique" (migração 002 não rodada): grava sem ela.
+    if (isMissingColumn(error)) {
+      ({ error } = await supabase
+        .from("session_exercises")
+        // eslint-disable-next-line @typescript-eslint/no-unused-vars
+        .insert(positioned.map(({ technique: _t, ...rest }) => rest)));
+    }
     if (error) return { error: dbErrorMessage(error) };
   }
 

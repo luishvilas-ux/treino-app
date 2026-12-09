@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { isTechniqueCode } from "@/lib/techniques";
 import { requireTrainer } from "@/lib/dal";
-import { dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
+import { dbErrorMessage, isMissingColumn, zodToState, type ActionState } from "@/lib/action-state";
 import { formToObject, optionalDate, optionalNumber, optionalText, requiredNumber, uuid } from "@/lib/validation/common";
 import { nextSessionName } from "@/lib/utils";
 
@@ -304,7 +304,13 @@ export async function updateSessionExercise(id: string, _prev: ActionState, form
   const parsed = sessionExerciseSchema.safeParse(formToObject(formData, SE_FIELDS));
   if (!parsed.success) return zodToState(parsed.error);
 
-  const { data, error } = await supabase.from("session_exercises").update(parsed.data).eq("id", id).select("id");
+  let { data, error } = await supabase.from("session_exercises").update(parsed.data).eq("id", id).select("id");
+  if (isMissingColumn(error)) {
+    // Banco ainda sem a coluna "technique" (migração 002 não rodada).
+    const { technique, ...rest } = parsed.data;
+    if (technique) return { error: "Para usar técnicas, rode antes a atualização do banco (002_tecnicas.sql) no Supabase." };
+    ({ data, error } = await supabase.from("session_exercises").update(rest).eq("id", id).select("id"));
+  }
   if (error) return { error: dbErrorMessage(error) };
   if (!data?.length) return { error: "Exercício não encontrado." };
 
