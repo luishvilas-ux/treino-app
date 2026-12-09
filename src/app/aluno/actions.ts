@@ -126,3 +126,24 @@ export async function discardWorkout(logId: string): Promise<ActionState> {
   revalidatePath("/aluno", "layout");
   redirect("/aluno");
 }
+
+/**
+ * "Já fiz este treino": registra a sessão como concluída sem anotar séries.
+ * Conta para o progresso da ficha e para a sugestão do próximo treino.
+ */
+export async function quickCompleteWorkout(sessionId: string): Promise<ActionState> {
+  const { profile, supabase } = await requireStudent();
+  if (!profile.is_active) return { error: "Seu acesso está desativado. Fale com seu treinador." };
+  if (!uuid.safeParse(sessionId).success) return { error: "Treino inválido." };
+
+  const now = new Date().toISOString();
+  const { data, error } = await supabase
+    .from("workout_logs")
+    .insert({ student_id: profile.id, session_id: sessionId, started_at: now, finished_at: now })
+    .select("id")
+    .single();
+  if (error || !data) return { error: dbErrorMessage(error) };
+
+  revalidatePath("/aluno", "layout");
+  redirect(`/aluno/historico/${data.id}?concluido=1`);
+}

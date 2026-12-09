@@ -238,6 +238,7 @@ export type Database = {
           student_id: string;
           session_id: string;
           started_at?: string;
+          finished_at?: string | null;
         };
         Update: {
           finished_at?: string | null;

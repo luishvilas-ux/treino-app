@@ -2,13 +2,13 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, CalendarDays, Target } from "lucide-react";
+import { AlertTriangle, CalendarDays, Target, Trophy } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/ui/form-message";
-import { formatDate } from "@/lib/utils";
+import { deadlineLabel, formatDate, planDeadline, plural } from "@/lib/utils";
 import { PlanBuilder } from "./plan-builder";
 import { PlanToolbar } from "./plan-toolbar";
 import type { BuilderSession } from "./types";
@@ -33,7 +33,7 @@ async function PlanLoader({
   const [{ id }, { copiada, ia }] = await Promise.all([params, searchParams]);
   const { supabase } = await requireTrainer();
 
-  const [{ data: plan }, { data: library }, { data: students }] = await Promise.all([
+  const [{ data: plan }, { data: library }, { data: students }, { count: doneCount }] = await Promise.all([
     supabase
       .from("workout_plans")
       .select(
@@ -52,9 +52,15 @@ async function PlanLoader({
       .eq("role", "student")
       .order("is_active", { ascending: false })
       .order("full_name"),
+    supabase
+      .from("workout_logs")
+      .select("id", { count: "exact", head: true })
+      .eq("plan_id", id)
+      .not("finished_at", "is", null),
   ]);
 
   if (!plan || !plan.student) notFound();
+  const deadline = planDeadline(plan.end_date);
 
   const sessions: BuilderSession[] = [...plan.sessions]
     .sort((a, b) => a.position - b.position)
@@ -88,6 +94,12 @@ async function PlanLoader({
                 <CalendarDays className="size-3.5" />
                 {plan.start_date ? formatDate(plan.start_date) : "…"} – {plan.end_date ? formatDate(plan.end_date) : "…"}
               </span>
+            )}
+            <span className="inline-flex items-center gap-1">
+              <Trophy className="size-3.5" /> {plural(doneCount ?? 0, "treino feito", "treinos feitos")}
+            </span>
+            {deadline && deadline.status !== "ok" && plan.is_active && (
+              <Badge tone={deadline.status === "expired" ? "danger" : "warning"}>{deadlineLabel(deadline.days)}</Badge>
             )}
           </span>
         }

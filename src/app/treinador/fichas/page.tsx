@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { formatDate, plural } from "@/lib/utils";
+import { deadlineLabel, formatDate, planDeadline, plural } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Fichas" };
 
@@ -104,6 +104,12 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-medium">{p.name}</p>
                         <Badge tone={p.is_active ? "success" : "neutral"}>{p.is_active ? "Ativa" : "Inativa"}</Badge>
+                        {(() => {
+                          const d = p.is_active ? planDeadline(p.end_date) : null;
+                          return d && d.status !== "ok" ? (
+                            <Badge tone={d.status === "expired" ? "danger" : "warning"}>{deadlineLabel(d.days)}</Badge>
+                          ) : null;
+                        })()}
                       </div>
                       <p className="truncate text-sm text-zinc-500">
                         {p.student?.full_name} · {plural(p.sessions.length, "sessão", "sessões")} ·{" "}

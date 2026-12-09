@@ -121,3 +121,32 @@ export function formatDuration(startIso: string, endIso: string | null) {
   if (min < 60) return `${min} min`;
   return `${Math.floor(min / 60)}h${String(min % 60).padStart(2, "0")}`;
 }
+
+/** Quantos dias antes do término a ficha passa a avisar que precisa ser trocada. */
+export const PLAN_REMINDER_DAYS = 7;
+
+/** Data de hoje (AAAA-MM-DD) no fuso de Brasília, independente do servidor. */
+export function todayBR() {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+}
+
+/**
+ * Situação do prazo de uma ficha a partir da data de término.
+ * days: dias até o término (0 = termina hoje; negativo = já terminou).
+ */
+export function planDeadline(endDate: string | null | undefined) {
+  if (!endDate) return null;
+  const toDay = (s: string) => Date.UTC(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)));
+  const days = Math.round((toDay(endDate) - toDay(todayBR())) / 86_400_000);
+  const status = days < 0 ? "expired" : days <= PLAN_REMINDER_DAYS ? "soon" : "ok";
+  return { days, status } as const;
+}
+
+/** "termina hoje", "termina amanhã", "termina em 5 dias", "venceu há 3 dias". */
+export function deadlineLabel(days: number) {
+  if (days === 0) return "termina hoje";
+  if (days === 1) return "termina amanhã";
+  if (days > 1) return `termina em ${days} dias`;
+  if (days === -1) return "venceu ontem";
+  return `venceu há ${-days} dias`;
+}

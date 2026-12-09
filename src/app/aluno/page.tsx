@@ -1,13 +1,13 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, CirclePlay, ClipboardList, Lock, Trophy } from "lucide-react";
+import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Lock, Trophy } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { cn, formatDateTime, hoursAgoIso, plural, relativeDay } from "@/lib/utils";
+import { cn, deadlineLabel, formatDate, formatDateTime, hoursAgoIso, planDeadline, plural, relativeDay } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
@@ -54,6 +54,18 @@ async function StudentHome() {
       .limit(40),
   ]);
 
+  // Contagem de treinos concluídos em cada ficha (desde o início dela).
+  const planIds = (plans ?? []).map((p) => p.id);
+  const { data: planLogs } = planIds.length
+    ? await supabase
+        .from("workout_logs")
+        .select("plan_id")
+        .in("plan_id", planIds)
+        .not("finished_at", "is", null)
+    : { data: [] as { plan_id: string | null }[] };
+  const doneByPlan = new Map<string, number>();
+  for (const l of planLogs ?? []) if (l.plan_id) doneByPlan.set(l.plan_id, (doneByPlan.get(l.plan_id) ?? 0) + 1);
+
   const allLogs = logs ?? [];
   const cutoff = hoursAgoIso(12);
   const openLog = allLogs.find((l) => !l.finished_at && l.started_at >= cutoff);
@@ -98,10 +110,37 @@ async function StudentHome() {
             nextId = sessions[(idx + 1) % sessions.length]?.id;
           }
 
+          const doneCount = doneByPlan.get(plan.id) ?? 0;
+          const deadline = planDeadline(plan.end_date);
+
           return (
             <section key={plan.id} className="flex flex-col gap-3">
+              {deadline && deadline.status !== "ok" && (
+                <div
+                  className={cn(
+                    "flex gap-3 rounded-xl border p-3 text-sm",
+                    deadline.status === "expired"
+                      ? "border-red-200 bg-red-50 text-red-800"
+                      : "border-amber-200 bg-amber-50 text-amber-900",
+                  )}
+                >
+                  <CalendarClock className="mt-0.5 size-5 shrink-0" />
+                  <p>
+                    <strong>
+                      {deadline.status === "expired" ? "Hora de trocar a ficha!" : "Sua ficha está acabando"}
+                    </strong>{" "}
+                    &ldquo;{plan.name}&rdquo; {deadlineLabel(deadline.days)} ({formatDate(plan.end_date)}). Fale com seu
+                    treinador para montar a próxima.
+                  </p>
+                </div>
+              )}
               <div>
                 <h2 className="font-semibold text-zinc-900">{plan.name}</h2>
+                <p className="text-sm text-zinc-500">
+                  <Trophy className="mr-1 inline size-3.5 text-amber-500" />
+                  {plural(doneCount, "treino feito", "treinos feitos")}
+                  {deadline && deadline.status === "ok" ? ` · ${deadlineLabel(deadline.days)}` : ""}
+                </p>
                 {plan.description && <p className="text-sm whitespace-pre-line text-zinc-500">{plan.description}</p>}
               </div>
               {sessions.length === 0 ? (

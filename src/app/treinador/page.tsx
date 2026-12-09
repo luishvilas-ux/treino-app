@@ -1,14 +1,14 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
+import { Activity, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
-import { daysAgoIso, formatDateTime } from "@/lib/utils";
+import { cn, daysAgoIso, deadlineLabel, formatDate, formatDateTime, planDeadline, plural, todayBR, PLAN_REMINDER_DAYS } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Início" };
 
@@ -39,6 +39,9 @@ export default function TrainerHomePage() {
         }
       >
         <Stats />
+      </Suspense>
+      <Suspense fallback={null}>
+        <PlansToRenew />
       </Suspense>
       <Card className="mt-6">
         <CardHeader>
@@ -91,6 +94,68 @@ async function Stats() {
         );
       })}
     </div>
+  );
+}
+
+/** Fichas ativas que terminam nos próximos dias (ou já venceram): lembrete de troca. */
+async function PlansToRenew() {
+  const { supabase } = await requireTrainer();
+  const limit = new Date(`${todayBR()}T12:00:00Z`);
+  limit.setUTCDate(limit.getUTCDate() + PLAN_REMINDER_DAYS);
+
+  const { data: plans } = await supabase
+    .from("workout_plans")
+    .select("id, name, end_date, student:profiles!workout_plans_student_id_fkey(id, full_name)")
+    .eq("is_active", true)
+    .not("end_date", "is", null)
+    .lte("end_date", limit.toISOString().slice(0, 10))
+    .order("end_date");
+  if (!plans?.length) return null;
+
+  const { data: logs } = await supabase
+    .from("workout_logs")
+    .select("plan_id")
+    .in(
+      "plan_id",
+      plans.map((p) => p.id),
+    )
+    .not("finished_at", "is", null);
+  const done = new Map<string, number>();
+  for (const l of logs ?? []) if (l.plan_id) done.set(l.plan_id, (done.get(l.plan_id) ?? 0) + 1);
+
+  return (
+    <Card className="mt-6 border-amber-300">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <CalendarClock className="size-5 text-amber-600" /> Fichas para trocar
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="p-0 sm:p-0">
+        <ul className="divide-y divide-zinc-100">
+          {plans.map((p) => {
+            const d = planDeadline(p.end_date)!;
+            return (
+              <li key={p.id}>
+                <Link
+                  href={`/treinador/fichas/${p.id}`}
+                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">{p.student?.full_name}</p>
+                    <p className="truncate text-sm text-zinc-500">
+                      {p.name} · {plural(done.get(p.id) ?? 0, "treino feito", "treinos feitos")}
+                    </p>
+                  </div>
+                  <Badge tone={d.status === "expired" ? "danger" : "warning"} className={cn("shrink-0")}>
+                    {deadlineLabel(d.days)} ({formatDate(p.end_date)})
+                  </Badge>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </CardContent>
+    </Card>
   );
 }
 

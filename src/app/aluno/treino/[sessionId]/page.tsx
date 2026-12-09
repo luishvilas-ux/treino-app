@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { History, Play } from "lucide-react";
+import { CheckCheck, History, Play } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { getLastLoads, getSessionWithExercises } from "@/lib/student-data";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { VideoButton } from "@/components/workout/video-button";
 import { formatKg, formatReps, formatRest, plural } from "@/lib/utils";
-import { startWorkout } from "../../actions";
+import { quickCompleteWorkout, startWorkout } from "../../actions";
 
 export const metadata: Metadata = { title: "Treino" };
 
@@ -86,6 +86,19 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
           );
         })}
       </ol>
+
+      {session.exercises.length > 0 && (
+        <ActionForm
+          action={quickCompleteWorkout.bind(null, session.id)}
+          confirm="Marcar este treino como feito hoje, sem anotar as cargas?"
+          className="mt-4 flex flex-col items-center gap-1 text-center"
+        >
+          <SubmitButton variant="outline" pendingText="Salvando...">
+            <CheckCheck /> Já fiz este treino
+          </SubmitButton>
+          <p className="text-xs text-zinc-500">Marca como feito sem registrar as cargas.</p>
+        </ActionForm>
+      )}
 
       {session.exercises.length > 0 && (
         <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-20 px-4">
