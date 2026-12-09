@@ -1,0 +1,98 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+/** Extrai o ID de um vídeo do YouTube (watch, youtu.be, shorts, embed). */
+export function getYouTubeId(url: string | null | undefined): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname.replace(/^www\.|^m\./, "");
+    if (host === "youtu.be") return u.pathname.slice(1).split("/")[0] || null;
+    if (host === "youtube.com" || host === "youtube-nocookie.com") {
+      if (u.pathname === "/watch") return u.searchParams.get("v");
+      const m = u.pathname.match(/^\/(shorts|embed|live)\/([^/?]+)/);
+      if (m) return m[2];
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+/** "8-12", "10" */
+export function formatReps(min: number, max: number | null) {
+  return max && max !== min ? `${min}-${max}` : `${min}`;
+}
+
+/** 90 → "1min30s", 60 → "1min", 45 → "45s" */
+export function formatRest(seconds: number) {
+  if (seconds < 60) return `${seconds}s`;
+  const m = Math.floor(seconds / 60);
+  const s = seconds % 60;
+  return s ? `${m}min${String(s).padStart(2, "0")}s` : `${m}min`;
+}
+
+export function formatKg(value: number | null | undefined) {
+  if (value === null || value === undefined) return null;
+  return `${Number(value).toLocaleString("pt-BR", { maximumFractionDigits: 2 })} kg`;
+}
+
+export function formatDate(value: string | null | undefined) {
+  if (!value) return "";
+  // Datas puras (YYYY-MM-DD) são tratadas como locais para não "voltar um dia".
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value);
+  return d.toLocaleDateString("pt-BR");
+}
+
+export function formatDateTime(value: string | null | undefined) {
+  if (!value) return "";
+  return new Date(value).toLocaleString("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** Próxima letra de sessão: ["Treino A","Treino B"] → "Treino C" */
+export function nextSessionName(existing: string[]) {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  for (const l of letters) {
+    if (!existing.some((n) => n.trim().toUpperCase() === `TREINO ${l}`)) return `Treino ${l}`;
+  }
+  return `Treino ${existing.length + 1}`;
+}
+
+export const MUSCLE_GROUPS = [
+  "Peito",
+  "Costas",
+  "Ombros",
+  "Bíceps",
+  "Tríceps",
+  "Antebraço",
+  "Abdômen",
+  "Lombar",
+  "Quadríceps",
+  "Posteriores de coxa",
+  "Glúteos",
+  "Adutores",
+  "Abdutores",
+  "Panturrilha",
+  "Corpo inteiro",
+  "Cardio",
+  "Mobilidade",
+] as const;
+
+/** plural(1, "sessão", "sessões") → "1 sessão" */
+export function plural(n: number, singular: string, pluralForm: string) {
+  return `${n} ${n === 1 ? singular : pluralForm}`;
+}
+
+/** Data/hora ISO de N dias atrás (para filtros de período). */
+export function daysAgoIso(days: number) {
+  return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+}

@@ -3,7 +3,7 @@
 App web (PWA) de prescrição e acompanhamento de treinos de musculação.
 Next.js (App Router) + TypeScript + Tailwind CSS + Supabase.
 
-> **Status:** Etapa 1: projeto inicializado e banco de dados definido. As telas vêm nas próximas etapas.
+> **Status:** Etapa 2 — login e painel do treinador (alunos, exercícios e fichas). A área do aluno vem na Etapa 3.
 
 ## 1. Criar o banco no Supabase
 
@@ -15,7 +15,10 @@ Next.js (App Router) + TypeScript + Tailwind CSS + Supabase.
    update public.profiles set role = 'trainer', full_name = 'Seu Nome'
     where email = 'voce@exemplo.com';
    ```
-5. Recomendado: em **Authentication → Sign In / Providers**, desative *Allow new users to sign up*. Os alunos serão cadastrados pelo treinador dentro do app.
+5. Recomendado: em **Authentication → Sign In / Providers**, desative *Allow new users to sign up*. Os alunos são cadastrados pelo treinador dentro do app.
+6. Para o "Esqueci minha senha" funcionar, em **Authentication → URL Configuration**:
+   - **Site URL**: o endereço do app (ex.: `http://localhost:3000` em desenvolvimento);
+   - **Redirect URLs**: adicione `http://localhost:3000/auth/confirm` (e o equivalente do domínio de produção).
 
 ## 2. Configurar as chaves
 
@@ -29,7 +32,8 @@ Preencha o `.env.local` com os dados de **Project Settings → API** do Supabase
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL` | Project URL | Pública |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | chave `anon` / *publishable* | Pública (o RLS protege os dados) |
-| `SUPABASE_SERVICE_ROLE_KEY` | chave `service_role` / *secret* | **Secreta**, só no servidor. Nunca faça commit. |
+| `SUPABASE_SERVICE_ROLE_KEY` | chave `service_role` / *secret* | **Secreta**, só no servidor. Usada para criar, editar e excluir contas de alunos. Nunca faça commit. |
+| `NEXT_PUBLIC_SITE_URL` | endereço público do app | Opcional (links de recuperação de senha) |
 
 O `.env.local` já está no `.gitignore`.
 
@@ -42,10 +46,25 @@ npm run dev
 
 Acesse http://localhost:3000.
 
+## Como usar (treinador)
+
+1. **Exercícios** → cadastre sua biblioteca (nome, grupo muscular, link do YouTube, dicas).
+2. **Alunos → Novo aluno** → defina e-mail e senha inicial (botão de varinha gera uma senha). Envie esses dados ao aluno.
+3. **Fichas → Nova ficha** → escolha o aluno e quantas sessões (A, B, C...). No construtor:
+   - toque em **Adicionar exercícios** e selecione vários de uma vez (entram na ordem em que você tocar);
+   - toque no exercício para ajustar séries, repetições, descanso, carga e observações;
+   - use as setas para reordenar exercícios e sessões;
+   - **Duplicar** copia a ficha inteira para outro aluno (a cópia nasce inativa para revisão).
+
 ## Estrutura
 
 ```
-src/app/              → páginas (Next.js App Router)
-supabase/schema.sql   → tabelas, índices, triggers e políticas RLS
-.env.example          → modelo das variáveis de ambiente
+src/proxy.ts                 → renova a sessão e protege rotas (antigo "middleware")
+src/lib/dal.ts               → quem está logado / requireTrainer() / requireStudent()
+src/lib/supabase/            → clientes: navegador, servidor (RLS) e admin (service_role)
+src/app/login, esqueci-senha, redefinir-senha, auth/confirm  → autenticação
+src/app/treinador/           → painel do treinador (alunos, exercicios, fichas)
+src/app/aluno/               → área do aluno (provisória até a Etapa 3)
+src/components/ui/           → componentes visuais reutilizáveis
+supabase/schema.sql          → tabelas, índices, triggers e políticas RLS
 ```

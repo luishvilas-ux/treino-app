@@ -1,0 +1,118 @@
+import { Suspense } from "react";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { AlertTriangle, CalendarDays, Target } from "lucide-react";
+import { requireTrainer } from "@/lib/dal";
+import { PageHeader } from "@/components/ui/page-header";
+import { Badge } from "@/components/ui/badge";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { FormMessage } from "@/components/ui/form-message";
+import { formatDate } from "@/lib/utils";
+import { PlanBuilder } from "./plan-builder";
+import { PlanToolbar } from "./plan-toolbar";
+import type { BuilderSession } from "./types";
+
+export const metadata: Metadata = { title: "Montar ficha" };
+
+export default function PlanPage({ params, searchParams }: PageProps<"/treinador/fichas/[id]">) {
+  return (
+    <Suspense fallback={<ListSkeleton rows={6} />}>
+      <PlanLoader params={params} searchParams={searchParams as Promise<{ copiada?: string }>} />
+    </Suspense>
+  );
+}
+
+async function PlanLoader({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ copiada?: string }>;
+}) {
+  const [{ id }, { copiada }] = await Promise.all([params, searchParams]);
+  const { supabase } = await requireTrainer();
+
+  const [{ data: plan }, { data: library }, { data: students }] = await Promise.all([
+    supabase
+      .from("workout_plans")
+      .select(
+        `id, name, description, is_active, start_date, end_date,
+         student:profiles!workout_plans_student_id_fkey(id, full_name, goal, notes),
+         sessions:workout_sessions(id, name, description, position,
+           exercises:session_exercises(id, position, sets, reps_min, reps_max, rest_seconds, suggested_load_kg, notes,
+             exercise:exercises(id, name, muscle_group, video_url, is_archived)))`,
+      )
+      .eq("id", id)
+      .maybeSingle(),
+    supabase.from("exercises").select("id, name, muscle_group").eq("is_archived", false).order("name"),
+    supabase
+      .from("profiles")
+      .select("id, full_name, is_active")
+      .eq("role", "student")
+      .order("is_active", { ascending: false })
+      .order("full_name"),
+  ]);
+
+  if (!plan || !plan.student) notFound();
+
+  const sessions: BuilderSession[] = [...plan.sessions]
+    .sort((a, b) => a.position - b.position)
+    .map((s) => ({ ...s, exercises: [...s.exercises].sort((a, b) => a.position - b.position) }));
+
+  const student = plan.student;
+
+  return (
+    <>
+      <PageHeader
+        backHref={`/treinador/alunos/${student.id}`}
+        backLabel={student.full_name}
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            {plan.name}
+            <Badge tone={plan.is_active ? "success" : "neutral"}>{plan.is_active ? "Ativa" : "Inativa"}</Badge>
+          </span>
+        }
+        description={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <Link href={`/treinador/alunos/${student.id}`} className="hover:text-zinc-900 hover:underline">
+              {student.full_name}
+            </Link>
+            {student.goal && (
+              <span className="inline-flex items-center gap-1">
+                <Target className="size-3.5" /> {student.goal}
+              </span>
+            )}
+            {(plan.start_date || plan.end_date) && (
+              <span className="inline-flex items-center gap-1">
+                <CalendarDays className="size-3.5" />
+                {plan.start_date ? formatDate(plan.start_date) : "…"} – {plan.end_date ? formatDate(plan.end_date) : "…"}
+              </span>
+            )}
+          </span>
+        }
+        actions={<PlanToolbar plan={plan} students={students ?? []} />}
+      />
+
+      <div className="flex flex-col gap-4">
+        {copiada && (
+          <FormMessage state={{ success: "Ficha duplicada! Ela foi criada como inativa: revise e ative quando estiver pronta." }} />
+        )}
+
+        {student.notes && (
+          <div className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+            <p>
+              <span className="font-semibold">Restrições do aluno: </span>
+              <span className="whitespace-pre-line">{student.notes}</span>
+            </p>
+          </div>
+        )}
+
+        {plan.description && <p className="text-sm whitespace-pre-line text-zinc-600">{plan.description}</p>}
+
+        <PlanBuilder planId={plan.id} sessions={sessions} library={library ?? []} />
+      </div>
+    </>
+  );
+}
