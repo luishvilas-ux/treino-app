@@ -17,7 +17,9 @@ export const metadata: Metadata = { title: "Família" };
 const TABLE_LABEL: Record<string, string> = {
   transactions: "Lançamento", accounts: "Conta", transfers: "Transferência", family_members: "Integrante",
   families: "Família", recurrences: "Recorrência", invoice_payments: "Pagamento de fatura", credit_cards: "Cartão",
-  budgets: "Orçamento", family_settings: "Configurações",
+  budgets: "Orçamento", family_settings: "Configurações", categories: "Categoria",
+  vehicles: "Veículo", fuel_logs: "Abastecimento", vehicle_maintenances: "Manutenção do veículo",
+  maintenance_plans: "Plano preventivo", vehicle_expenses: "Despesa do veículo",
 };
 const ACTION_LABEL: Record<string, string> = { INSERT: "criou", UPDATE: "alterou", DELETE: "excluiu" };
 
@@ -89,7 +91,7 @@ export default async function FamilyPage() {
               <ul className="divide-y divide-zinc-100 text-sm">
                 {(logs ?? []).map((l) => {
                   const data = (l.new_data ?? l.old_data) as Record<string, unknown> | null;
-                  const label = (data?.description ?? data?.name ?? data?.display_name ?? "") as string;
+                  const label = (data?.description ?? data?.name ?? data?.display_name ?? data?.nickname ?? data?.label ?? "") as string;
                   return (
                     <li key={l.id} className="flex justify-between gap-2 py-2">
                       <span className="min-w-0 truncate"><b>{who(l.user_id)}</b> {ACTION_LABEL[l.action]} {TABLE_LABEL[l.table_name] ?? l.table_name}{label ? `: ${label}` : ""}</span>

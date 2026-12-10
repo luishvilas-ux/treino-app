@@ -8,6 +8,7 @@ import { requireFamily } from "@/lib/dal";
 import { centsToDecimal, toCents } from "@/lib/money";
 import { parseBRNumber } from "@/lib/numbers";
 import { isValidISODate, todayISO } from "@/lib/dates";
+import { MAINTENANCE_TYPE_LABEL } from "@/lib/types";
 
 // ------------------------------ helpers -------------------------------------
 const text = (max: number) => z.string().trim().max(max).optional().transform((v) => v || null);
@@ -205,7 +206,7 @@ export async function savePlan(_prev: ActionState, formData: FormData): Promise<
   if (!parsed.success) return zodToState(parsed.error);
   const v = parsed.data;
   const { supabase, family } = await requireFamily();
-  const label = v.label ?? String(formData.get("type_label") ?? v.maintenance_type);
+  const label = v.label ?? MAINTENANCE_TYPE_LABEL[v.maintenance_type] ?? v.maintenance_type;
   const row = {
     family_id: family.id, vehicle_id: v.vehicle_id, maintenance_type: v.maintenance_type, label,
     interval_km: v.interval_km || null, interval_months: v.interval_months, alert_km_before: v.alert_km_before ?? 1000,

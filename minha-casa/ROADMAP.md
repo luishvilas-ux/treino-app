@@ -23,10 +23,13 @@ Legenda: ✅ concluído e testado · 🟡 parcial (detalhe ao lado) · ⬜ pende
 - ✅ Edição de categorias e subcategorias (renomear, cor, ícone, arquivar) – administradores
 - ⬜ Anexo de comprovante (depende do módulo de documentos)
 
-## Fase 3 – Gestão veicular 🗄️
-- 🗄️ Veículos, abastecimentos, odômetro com validação cronológica, manutenções, plano preventivo (data/km, o que ocorrer primeiro), documentação, integração financeira
-- ✅ Cálculo de consumo tanque cheio a tanque cheio (`lib/fuel.ts`, testado)
-- ⬜ Telas: cadastro, painel individual, comparativo entre veículos, depreciação estimada
+## Fase 3 – Gestão veicular ✅
+- ✅ Veículos (cadastro, editar, vendido/arquivar), abastecimentos (total ou preço/litro, tanque cheio/parcial, conta ou cartão),
+  odômetro com validação cronológica e mensagens em pt-BR, manutenções (peças + mão de obra, garantia), plano preventivo
+  (data/km, o que ocorrer primeiro, atualizado pela manutenção), documentação e despesas (IPVA, licenciamento, seguro, multas...)
+- ✅ Integração financeira automática (abastecimento, manutenção e despesas viram lançamentos, sem duplicar)
+- ✅ Consumo tanque cheio a tanque cheio: média, melhor/pior tanque, por combustível, custo por km, alerta de variação
+- ✅ Painel individual, comparativo entre veículos e depreciação estimada (valor de mercado informado)
 
 ## Fase 4 – Gestão doméstica 🗄️
 - 🗄️ Tarefas com checklist e recorrência · agenda · listas de compras (finalizar gera 1 lançamento, histórico de preços, reutilizar lista) · patrimônio · manutenção residencial com integração financeira

@@ -30,3 +30,9 @@ export function numberInput(v: string | number | null | undefined): string {
   const n = Number(v);
   return v === null || v === undefined || v === "" || !Number.isFinite(n) ? "" : String(n).replace(".", ",");
 }
+
+/** Preço por litro: "R$ 5,899/L" (2 a 3 casas). */
+export function formatPricePerLiter(v: string | number | null | undefined): string {
+  const n = Number(v);
+  return Number.isFinite(n) ? `R$ ${nf(2, 3).format(n)}/L` : "—";
+}

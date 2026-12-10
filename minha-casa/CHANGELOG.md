@@ -2,9 +2,14 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/). Versões em [SemVer](https://semver.org/lang/pt-BR/).
 
-## [Não lançado]
+## [0.3.0] – 2026-12-10
 
 ### Adicionado
+- **Módulo de veículos** (`/veiculos`): cadastro, painel com consumo, custo por km, gastos do ano, plano preventivo,
+  pendências e depreciação estimada; abas de abastecimentos (consumo por tanque), manutenções, documentos/despesas
+  e odômetro; comparativo entre veículos; atalhos de abastecimento e manutenção no botão "+".
+- Migração `0009_odometer_messages.sql`: mensagens do odômetro no formato brasileiro (`9.000 km`).
+- Arquivo único `supabase/instalacao_completa.sql` (gerado por `npm run db:bundle`) para instalar pelo SQL Editor.
 - Edição de categorias e subcategorias: nome, cor e ícone (administradores); arquivar subcategorias.
 - `lib/numbers.ts`: leitura de km/litros no formato brasileiro (com testes).
 

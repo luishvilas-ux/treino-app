@@ -182,6 +182,71 @@ async function newTx(page, { kind, description, amount, category, paid, account,
   await casa.getByText("Acima do orçamento em").waitFor(); // aviso aparece antes de salvar
   await shot(page, "09-orcamento");
 
+  step("veículos: cadastro, abastecimentos, consumo e validação do odômetro");
+  await page.goto(`${BASE}/veiculos`);
+  await page.getByRole("button", { name: "Novo veículo" }).first().click();
+  await page.getByLabel("Apelido").fill("Onix Teste");
+  await page.getByLabel("Km na aquisição").fill("10.000");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.waitForURL(/\/veiculos\/[0-9a-f-]{36}$/);
+  const vehicleUrl = page.url();
+  const vehicleId = vehicleUrl.split("/").pop();
+  async function fuel(at, km, liters, { total, price, expectError } = {}) {
+    await page.goto(`${BASE}/veiculos/abastecimento?veiculo=${vehicleId}`);
+    await page.getByLabel("Data e hora").fill(at);
+    await page.getByLabel("Odômetro (km)").fill(km);
+    await page.getByLabel("Litros", { exact: true }).fill(liters);
+    if (total) await page.getByLabel("Valor total pago (R$)").fill(total);
+    if (price) await page.getByLabel("Preço por litro (R$)").fill(price);
+    await page.getByLabel("Pago com").selectOption({ label: "Conta Corrente" });
+    await page.getByRole("button", { name: "Salvar abastecimento" }).click();
+    if (expectError) {
+      await page.getByText(expectError).first().waitFor();
+      assert.notEqual(await page.getByLabel("Pago com").inputValue(), "", "formulário mantém o que foi escolhido após erro");
+      return;
+    }
+    await page.waitForURL(/aba=abastecimentos/);
+  }
+  await fuel("2026-11-01T10:00", "10.000", "40", { total: "240,00" });
+  await page.getByText("Aguardando dados para cálculo de consumo").waitFor();
+  await fuel("2026-11-15T10:00", "10.500", "40", { price: "6,00" });
+  await page.getByText("12,5 km/L").first().waitFor(); // 500 km / 40 L
+  await fuel("2026-11-20T10:00", "10.400", "10", { total: "60,00", expectError: "menor que um registro anterior (10.500 km)" });
+  await shot(page, "10-veiculo-abastecimentos");
+
+  step("veículos: plano preventivo, manutenção e documentação integrados ao financeiro");
+  await page.goto(`${vehicleUrl}?aba=resumo`);
+  await page.getByRole("button", { name: "Novo plano" }).first().click();
+  await page.getByLabel("A cada (km)").fill("10.000");
+  await page.getByLabel("Ou a cada (meses)").fill("12");
+  await page.getByRole("button", { name: "Salvar plano" }).click();
+  await page.getByText("Sem histórico").waitFor();
+  await page.goto(`${BASE}/veiculos/manutencao?veiculo=${vehicleId}&tipo=oil_change`);
+  await page.getByLabel("Odômetro (km)").fill("10.600");
+  await page.getByLabel("Mão de obra (R$)").fill("150,00");
+  await page.getByLabel("Pago com").selectOption({ label: "Conta Corrente" });
+  await page.getByRole("button", { name: "Salvar manutenção" }).click();
+  await page.waitForURL(/aba=manutencoes/);
+  await page.getByText("Troca de óleo").first().waitFor();
+  await page.goto(`${vehicleUrl}?aba=resumo`);
+  await page.getByText("Em dia").waitFor(); // plano atualizado pela manutenção
+  await page.getByText(/próxima: 20\.600 km/).waitFor();
+  await shot(page, "11-veiculo-resumo");
+  await page.goto(`${vehicleUrl}?aba=documentos`);
+  await page.getByRole("button", { name: "Nova despesa/documento" }).click();
+  await page.getByLabel("Valor (R$)").fill("1.200,00");
+  await page.getByLabel("Descrição").fill("IPVA cota única");
+  await page.getByLabel("Vencimento").fill("2099-02-10");
+  await page.getByRole("button", { name: "Salvar", exact: true }).click();
+  await page.getByText("A pagar").first().waitFor();
+  await page.getByRole("button", { name: "Pagar" }).click();
+  await page.getByText("Pago", { exact: true }).first().waitFor();
+  // Integração: 2 abastecimentos + manutenção + IPVA saíram da conta, sem lançamento manual
+  await page.goto(`${BASE}/financeiro/lancamentos?q=Onix&ano=2026`);
+  assert.equal(await page.locator("main ul").getByText(/Abastecimento – Onix Teste/).count(), 2, "abastecimentos viraram despesas");
+  await page.goto(`${BASE}/financeiro/contas`);
+  await page.getByText("R$ 2.699,90").first().waitFor(); // 4.529,90 - 240 - 240 - 150 - 1.200
+
   step("convite para outra integrante");
   await page.goto(`${BASE}/familia`);
   await page.getByRole("button", { name: "Convidar" }).click();
@@ -226,7 +291,8 @@ async function newTx(page, { kind, description, amount, category, paid, account,
   step("auditoria registra autoria");
   await page.goto(`${BASE}/familia`);
   await page.getByText("Registro de alterações").waitFor();
-  await page.getByText(/Ana Teste criou Lançamento: Salário|Ana criou Lançamento: Salário/).first().waitFor();
+  // Lista as 30 alterações mais recentes: a última foi o pagamento do IPVA.
+  await page.getByText(/Ana Teste alterou Despesa do veículo: IPVA cota única/).first().waitFor();
 
   assert.deepEqual(errors, [], "sem erros de JavaScript na página");
   await browser.close();

@@ -26,7 +26,7 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: "Casa",
     items: [
-      { href: "/veiculos", label: "Veículos", icon: Car, phase: 3, module: "vehicles" },
+      { href: "/veiculos", label: "Veículos", icon: Car, module: "vehicles" },
       { href: "/rotinas", label: "Rotinas", icon: ListChecks, phase: 4, module: "home" },
       { href: "/agenda", label: "Agenda", icon: CalendarDays, phase: 4, module: "agenda" },
       { href: "/compras", label: "Compras", icon: ShoppingCart, phase: 4, module: "shopping" },

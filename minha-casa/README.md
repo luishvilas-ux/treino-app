@@ -6,9 +6,9 @@ patrimonial, doméstica e das rotinas de uma família.
 **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Supabase
 (Postgres + Auth + Storage, com RLS). Custo: camadas gratuitas do Supabase e da Vercel.
 
-> **Status:** Fase 1 (fundação) concluída + núcleo da Fase 2 (lançamentos, contas,
-> transferências, parcelas e recorrências). O banco de dados de **todos** os módulos já está
-> pronto e testado; as telas das fases seguintes estão no [ROADMAP](ROADMAP.md).
+> **Status:** Fases 1 (fundação), 2 (financeiro: lançamentos, contas, cartões, faturas, orçamento,
+> categorias) e 3 (veículos) concluídas. O banco de dados de **todos** os módulos já está pronto e
+> testado; as telas das fases seguintes estão no [ROADMAP](ROADMAP.md).
 
 | Desktop | Celular | Escuro |
 |---|---|---|
@@ -19,7 +19,7 @@ patrimonial, doméstica e das rotinas de uma família.
 1. Crie um projeto **novo** em [supabase.com](https://supabase.com) (não reutilize o projeto de outro app).
 2. Em **SQL Editor → New query**, cole todo o conteúdo de
    [`supabase/instalacao_completa.sql`](supabase/instalacao_completa.sql) e clique em **Run**
-   (uma única vez, num projeto novo). Ele reúne as migrações `0001` … `0008` numa transação.
+   (uma única vez, num projeto novo). Ele reúne as migrações `0001` … `0009` numa transação.
    Alternativa: rodar os arquivos de [`supabase/migrations`](supabase/migrations) na ordem, ou a
    CLI (`supabase link` + `supabase db push`). Para gerar o arquivo de novo:
    `npm run db:bundle`.
