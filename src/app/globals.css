@@ -27,11 +27,12 @@
 
 /*
   Modo escuro automático (segue a configuração do celular/computador).
+  Só na tela: impressão e PDF usam sempre as cores claras.
   Em vez de repetir "dark:" em cada tela, as cores do tema são trocadas
   aqui: a escala cinza é invertida e os tons claros de fundo viram tons
   escuros. Os verdes dos botões continuam iguais.
 */
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
     --color-surface: #18181b;
