@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { Card, CardContent } from "@/components/ui/card";
+import { rememberInitialPassword } from "@/components/trainer/invite";
 
 function generatePassword() {
   // Sem caracteres ambíguos (0/O, 1/l/I) para facilitar o aluno digitar.
@@ -34,7 +35,15 @@ export function StudentForm({
   const fe = state.fieldErrors ?? {};
 
   return (
-    <form action={formAction} className="flex flex-col gap-6" noValidate>
+    <form
+      action={formAction}
+      onSubmit={(e) => {
+        // Cadastro novo: guarda a senha só nesta aba, para montar o convite de WhatsApp.
+        if (!isEdit) rememberInitialPassword(String(new FormData(e.currentTarget).get("email") ?? ""), password);
+      }}
+      className="flex flex-col gap-6"
+      noValidate
+    >
       <FormMessage state={state} />
 
       <Card>

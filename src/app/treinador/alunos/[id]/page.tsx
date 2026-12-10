@@ -9,9 +9,9 @@ import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
+import { InviteButton, NewStudentInvite } from "@/components/trainer/invite";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { FormMessage } from "@/components/ui/form-message";
 import { daysAgoIso, formatDate, formatDateTime, plural } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Aluno" };
@@ -41,7 +41,7 @@ async function StudentDetail({
   searchParams: Promise<{ criado?: string }>;
 }) {
   const [{ id }, { criado }] = await Promise.all([params, searchParams]);
-  const { supabase } = await requireTrainer();
+  const { supabase, profile: trainer } = await requireTrainer();
 
   const { data: student } = await supabase
     .from("profiles")
@@ -89,6 +89,7 @@ async function StudentDetail({
         }
         actions={
           <>
+            <InviteButton studentName={student.full_name || ""} email={student.email} phone={student.phone} trainerName={trainer.full_name} />
             <Link href={`/treinador/alunos/${id}/editar`} className={buttonVariants({ variant: "outline" })}>
               <Pencil /> Editar
             </Link>
@@ -103,9 +104,12 @@ async function StudentDetail({
       />
 
       {criado && (
-        <div className="mb-4">
-          <FormMessage state={{ success: "Aluno cadastrado! Envie a ele o e-mail e a senha inicial para o primeiro acesso." }} />
-        </div>
+        <NewStudentInvite
+          studentName={student.full_name || ""}
+          email={student.email}
+          phone={student.phone}
+          trainerName={trainer.full_name}
+        />
       )}
 
       <div className="grid gap-4 lg:grid-cols-3">
