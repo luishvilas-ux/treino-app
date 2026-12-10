@@ -2,6 +2,13 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/). Versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.3.1] – 2026-12-10
+
+### Corrigido
+- Instalação no Supabase falhava com `function digest(text, unknown) does not exist`: o hash dos convites
+  agora usa `sha256()` nativo e o token usa `gen_random_uuid()` (sem depender da extensão pgcrypto).
+- O arquivo de instalação recusa uma segunda execução no mesmo projeto, sem alterar nada.
+
 ## [0.3.0] – 2026-12-10
 
 ### Adicionado

@@ -11,7 +11,7 @@
 --   * created_by / updated_by preenchidos por trigger a partir de auth.uid().
 -- =============================================================================
 
-create extension if not exists pgcrypto;
+-- Sem dependência de extensões: gen_random_uuid() e sha256() são nativos do Postgres 13+.
 
 -- -----------------------------------------------------------------------------
 -- Funções utilitárias

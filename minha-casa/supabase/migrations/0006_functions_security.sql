@@ -85,7 +85,8 @@ end $$;
 -- -----------------------------------------------------------------------------
 create or replace function public.create_invitation(p_family uuid, p_email text, p_role text default 'member', p_display_name text default null)
 returns text language plpgsql security definer set search_path = public as $$
-declare v_token text := encode(gen_random_bytes(24), 'hex');
+-- 48 caracteres hexadecimais aleatórios (funções nativas, sem extensões).
+declare v_token text := left(replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', ''), 48);
 begin
   if not public.is_admin(p_family) then raise exception 'Somente administradores podem convidar.'; end if;
   if p_role not in ('admin', 'member') then raise exception 'Perfil inválido.'; end if;
@@ -97,7 +98,7 @@ begin
   update public.family_invitations set revoked_at = now()
    where family_id = p_family and lower(email) = lower(trim(p_email)) and accepted_at is null and revoked_at is null;
   insert into public.family_invitations (family_id, email, role, display_name, token_hash)
-  values (p_family, lower(trim(p_email)), p_role, nullif(trim(p_display_name), ''), encode(digest(v_token, 'sha256'), 'hex'));
+  values (p_family, lower(trim(p_email)), p_role, nullif(trim(p_display_name), ''), encode(sha256(convert_to(v_token, 'UTF8')), 'hex'));
   return v_token;
 end $$;
 
@@ -107,7 +108,7 @@ returns jsonb language sql stable security definer set search_path = public as $
   select jsonb_build_object('family', f.name, 'email', i.email, 'role', i.role,
     'expired', i.expires_at < now(), 'used', i.accepted_at is not null or i.revoked_at is not null)
   from public.family_invitations i join public.families f on f.id = i.family_id
-  where i.token_hash = encode(digest(p_token, 'sha256'), 'hex')
+  where i.token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex')
 $$;
 
 create or replace function public.accept_invitation(p_token text)
@@ -120,7 +121,7 @@ declare
 begin
   if v_uid is null then raise exception 'É preciso estar logado.'; end if;
   select * into i from public.family_invitations
-   where token_hash = encode(digest(p_token, 'sha256'), 'hex') for update;
+   where token_hash = encode(sha256(convert_to(p_token, 'UTF8')), 'hex') for update;
   if not found then raise exception 'Convite inválido.'; end if;
   if i.revoked_at is not null or i.accepted_at is not null then raise exception 'Este convite já foi usado ou cancelado.'; end if;
   if i.expires_at < now() then raise exception 'Este convite expirou. Peça um novo ao administrador.'; end if;
