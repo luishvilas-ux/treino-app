@@ -6,6 +6,7 @@ import { requireTrainer } from "@/lib/dal";
 import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
 import { LatePayments } from "@/components/trainer/late-payments";
 import { FeedbackAlerts } from "@/components/feedback/feedback-alerts";
+import { TrainerOnboarding } from "@/components/onboarding/trainer-onboarding";
 import { UnreadBadge } from "@/components/notifications/inbox";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -49,6 +50,9 @@ export default function TrainerHomePage() {
         }
       >
         <Stats />
+      </Suspense>
+      <Suspense fallback={null}>
+        <TrainerOnboarding />
       </Suspense>
       <Suspense fallback={null}>
         <InactiveStudents />

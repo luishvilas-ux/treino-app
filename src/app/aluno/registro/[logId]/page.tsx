@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requireStudent } from "@/lib/dal";
-import { getLastLoads, getLoadSuggestions, getSessionWithExercises } from "@/lib/student-data";
+import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads } from "@/lib/student-data";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -46,7 +46,8 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
     );
   }
 
-  const [{ data: savedSets }, lastLoads, suggestions] = await Promise.all([
+  const exerciseIds = session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[];
+  const [{ data: savedSets }, lastLoads, suggestions, bestLoads] = await Promise.all([
     supabase
       .from("set_logs")
       .select("session_exercise_id, set_number, load_kg, reps_done, completed")
@@ -57,6 +58,7 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       profile.id,
       session.exercises.map((e) => ({ exerciseId: e.exercise?.id ?? null, sets: e.sets, repsMin: e.reps_min, repsMax: e.reps_max })),
     ),
+    getBestLoads(supabase, exerciseIds, log.id),
   ]);
 
   const groups = computeGroups(session.exercises);
@@ -80,6 +82,8 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       suggestedLoad: item.suggested_load_kg,
       suggestion: (item.exercise && suggestions.get(item.exercise.id)) || null,
       lastLoad: last ? { load: last.load_kg, reps: last.reps_done } : null,
+      exerciseId: item.exercise?.id ?? null,
+      bestLoad: (item.exercise && bestLoads.get(item.exercise.id)) ?? null,
       savedSets: Array.from({ length: setCount }, (_, i) => {
         const s = saved.find((x) => x.set_number === i + 1);
         return s ? { load: s.load_kg, reps: s.reps_done, completed: s.completed } : null;

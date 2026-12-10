@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Flag, Minus, Plus, SkipForward, Timer, Trash2, Loader2 } from "lucide-react";
+import { ArrowLeft, Bell, Check, CloudOff, Flag, Minus, Plus, SkipForward, Timer, Trash2, Trophy, Loader2, X } from "lucide-react";
 import { saveSet, finishWorkout, discardWorkout } from "@/app/aluno/actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout
 import type { GroupInfo } from "@/lib/techniques";
 import type { LoadSuggestion } from "@/lib/student-data";
 import { LoadSuggestionNote } from "@/components/workout/load-suggestion";
+import { enqueue, flushQueue, queuedKeys } from "@/lib/offline-queue";
 
 export type LoggerExercise = {
   id: string;
@@ -38,10 +39,15 @@ export type LoggerExercise = {
   suggestedLoad: number | null;
   lastLoad: { load: number | null; reps: number | null } | null;
   suggestion: LoadSuggestion | null;
+  /** Maior carga já registrada neste exercício (treinos anteriores), para avisar recorde. */
+  bestLoad: number | null;
+  /** id do exercício (catálogo), para recordes. */
+  exerciseId: string | null;
   savedSets: ({ load: number | null; reps: number | null; completed: boolean } | null)[];
 };
 
-type SetState = { load: string; reps: string; completed: boolean; saving: boolean; error: boolean };
+/** queued: guardada no aparelho (sem internet), será enviada depois. */
+type SetState = { load: string; reps: string; completed: boolean; saving: boolean; error: boolean; queued?: boolean };
 
 const toText = (n: number | null | undefined) =>
   n === null || n === undefined ? "" : String(n).replace(".", ",");
@@ -107,6 +113,106 @@ function useWakeLock() {
   }, []);
 }
 
+/** Está com internet? (true até montar, para não piscar aviso no servidor.) */
+function useOnline() {
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    const t = setTimeout(update, 0);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
+}
+
+type Rest = { endsAt: number; total: number; label: string; id: string };
+
+function hhmm(ms: number) {
+  return new Date(ms).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+}
+
+async function closeRestNotifications() {
+  try {
+    const reg = await navigator.serviceWorker?.getRegistration();
+    const list = (await reg?.getNotifications({ tag: "descanso" })) ?? [];
+    list.forEach((n) => n.close());
+  } catch {
+    // sem suporte
+  }
+}
+
+/**
+ * Descanso com o app em segundo plano: ao sair do app, mostra "termina às HH:MM" e pede
+ * ao servidor um aviso no fim do descanso. Ao voltar, cancela o aviso e limpa a notificação.
+ * Só funciona com as notificações do app ativadas neste aparelho.
+ */
+function useRestNotifications(rest: Rest | null, nextLabel: () => string, logId: string) {
+  const restRef = useRef(rest);
+  const nextRef = useRef(nextLabel);
+  useEffect(() => {
+    restRef.current = rest;
+    nextRef.current = nextLabel;
+  });
+  useEffect(() => {
+    let scheduled: string | null = null;
+    let hideCount = 0;
+    const onChange = async () => {
+      const r = restRef.current;
+      if (document.visibilityState === "hidden") {
+        if (!r || r.endsAt - Date.now() < 3000) return;
+        if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
+        const next = nextRef.current();
+        const id = `${r.id}-${++hideCount}`;
+        scheduled = id;
+        try {
+          const reg = await navigator.serviceWorker?.getRegistration();
+          await reg?.showNotification(`Descanso · ${r.label}`, {
+            body: `Termina às ${hhmm(r.endsAt)}${next ? ` · Próxima: ${next}` : ""}`,
+            tag: "descanso",
+            icon: "/icon-192.png",
+            badge: "/icon-192.png",
+            silent: true,
+            data: { url: `/aluno/registro/${logId}` },
+          });
+        } catch {
+          // sem suporte
+        }
+        fetch("/api/descanso", {
+          method: "POST",
+          keepalive: true,
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            id,
+            endsAt: r.endsAt,
+            title: "Descanso acabou! 💪",
+            body: next ? `Próxima: ${next}` : `Volte para o treino: ${r.label}`,
+            url: `/aluno/registro/${logId}`,
+          }),
+        }).catch(() => {});
+      } else {
+        closeRestNotifications();
+        if (scheduled) {
+          const id = scheduled;
+          scheduled = null;
+          fetch("/api/descanso", {
+            method: "POST",
+            keepalive: true,
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ cancel: id }),
+          }).catch(() => {});
+        }
+      }
+    };
+    document.addEventListener("visibilitychange", onChange);
+    return () => document.removeEventListener("visibilitychange", onChange);
+  }, [logId]);
+}
+
 function beep() {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -149,12 +255,72 @@ export function WorkoutLogger({
   const [sets, setSets] = useState<Record<string, SetState[]>>(() =>
     Object.fromEntries(exercises.map((ex) => [ex.id, initialSets(ex)])),
   );
-  const [rest, setRest] = useState<{ endsAt: number; total: number; label: string } | null>(null);
+  const [rest, setRest] = useState<Rest | null>(null);
   const [finishOpen, setFinishOpen] = useState(false);
   const [, startTransition] = useTransition();
   const now = useNow();
   const beeped = useRef(false);
+  const online = useOnline();
+  const [toast, setToast] = useState<string | null>(null);
+  const best = useRef(new Map(exercises.map((e) => [e.id, e.bestLoad ?? 0])));
   useWakeLock();
+
+  /** Próxima série a fazer (para o aviso de descanso). */
+  const nextLabel = () => {
+    for (const ex of exercises) {
+      const list = sets[ex.id];
+      const i = list.findIndex((x) => !x.completed);
+      if (i >= 0) return `${ex.name}, série ${i + 1} de ${list.length}`;
+    }
+    return "";
+  };
+  useRestNotifications(rest, nextLabel, logId);
+
+  // Séries guardadas sem internet: marca na tela e envia quando a conexão voltar.
+  const syncQueued = useCallback(async () => {
+    const sent = await flushQueue();
+    const mine = sent
+      .filter((s) => s.key.startsWith(`${logId}|`))
+      .map((s) => ({ key: s.key.slice(logId.length + 1), ok: s.ok }));
+    if (!mine.length) return;
+    setSets((prev) => {
+      const next = { ...prev };
+      for (const { key, ok } of mine) {
+        const [exId, n] = key.split("|");
+        if (next[exId]) next[exId] = next[exId].map((x, i) => (i === Number(n) - 1 ? { ...x, queued: false, error: !ok } : x));
+      }
+      return next;
+    });
+  }, [logId]);
+  useEffect(() => {
+    const pending = queuedKeys(logId);
+    if (pending.size) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- a fila só existe no navegador
+      setSets((prev) => {
+        const next = { ...prev };
+        for (const k of pending) {
+          const [exId, n] = k.split("|");
+          if (next[exId]) next[exId] = next[exId].map((x, i) => (i === Number(n) - 1 ? { ...x, queued: true } : x));
+        }
+        return next;
+      });
+    }
+    syncQueued();
+    const id = setInterval(() => {
+      if (navigator.onLine && queuedKeys(logId).size) syncQueued();
+    }, 15000);
+    window.addEventListener("online", syncQueued);
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("online", syncQueued);
+    };
+  }, [logId, syncQueued]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [toast]);
 
   const restLeft = rest && now ? Math.ceil((rest.endsAt - now) / 1000) : null;
 
@@ -174,14 +340,27 @@ export function WorkoutLogger({
 
   const persist = useCallback(
     (exId: string, index: number, value: SetState) => {
+      const values = {
+        load_kg: parseNum(value.load),
+        reps_done: value.reps ? Math.round(parseNum(value.reps) ?? 0) : null,
+        completed: value.completed,
+      };
+      const keep = () => {
+        enqueue({ logId, exId, setNumber: index + 1, values });
+        updateSet(exId, index, { saving: false, error: false, queued: true });
+      };
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        keep();
+        return;
+      }
       updateSet(exId, index, { saving: true, error: false });
       startTransition(async () => {
-        const result = await saveSet(logId, exId, index + 1, {
-          load_kg: parseNum(value.load),
-          reps_done: value.reps ? Math.round(parseNum(value.reps) ?? 0) : null,
-          completed: value.completed,
-        });
-        updateSet(exId, index, { saving: false, error: Boolean(result.error) });
+        try {
+          const result = await saveSet(logId, exId, index + 1, values);
+          updateSet(exId, index, { saving: false, error: Boolean(result.error), queued: false });
+        } catch {
+          keep(); // caiu a conexão no meio: guarda no aparelho
+        }
       });
     },
     [logId, updateSet],
@@ -211,10 +390,19 @@ export function WorkoutLogger({
     };
     updateSet(ex.id, index, next);
     persist(ex.id, index, next);
+    if (completing) {
+      const load = parseNum(next.load);
+      const prevBest = best.current.get(ex.id) ?? 0;
+      if (load !== null && prevBest > 0 && load > prevBest) {
+        setToast(`🏆 Novo recorde no ${ex.name}: ${formatKg(load)} (antes ${formatKg(prevBest)})`);
+        navigator.vibrate?.([80, 60, 80]);
+      }
+      if (load !== null && load > prevBest) best.current.set(ex.id, load);
+    }
     const chained = ex.group && !ex.group.isLast;
     if (completing && ex.restSeconds > 0 && !chained) {
       beeped.current = false;
-      setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds, label: ex.name });
+      setRest({ endsAt: Date.now() + ex.restSeconds * 1000, total: ex.restSeconds, label: ex.name, id: `${logId.slice(0, 8)}-${Date.now()}` });
     }
   }
 
@@ -238,6 +426,7 @@ export function WorkoutLogger({
   }
 
   const allSets = Object.values(sets).flat();
+  const queuedCount = allSets.filter((s) => s.queued).length;
   const doneCount = allSets.filter((s) => s.completed).length;
   const progress = allSets.length ? Math.round((doneCount / allSets.length) * 100) : 0;
   const elapsed = now ? (now - new Date(startedAt).getTime()) / 1000 : null;
@@ -263,7 +452,17 @@ export function WorkoutLogger({
         <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-200">
           <div className="h-full rounded-full bg-brand-600 transition-all" style={{ width: `${progress}%` }} />
         </div>
+        {(!online || queuedCount > 0) && (
+          <p className="mt-2 flex items-center gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+            <CloudOff className="size-3.5 shrink-0" />
+            {online
+              ? `Enviando ${queuedCount} ${queuedCount === 1 ? "série guardada" : "séries guardadas"}…`
+              : "Sem internet: pode continuar. As séries ficam guardadas no celular e são enviadas quando o sinal voltar."}
+          </p>
+        )}
       </div>
+
+      <RestNotificationHint />
 
       {exercises.map((ex, exIndex) => {
         const list = sets[ex.id];
@@ -346,9 +545,16 @@ export function WorkoutLogger({
                           ? "border-brand-600 bg-brand-600 text-white"
                           : "border-zinc-300 bg-white text-zinc-400 hover:border-brand-600 hover:text-brand-600",
                         s.error && "border-red-500",
+                        s.queued && "border-amber-500 bg-amber-500",
                       )}
                     >
-                      {s.saving ? <Loader2 className="size-5 animate-spin" /> : <Check className="size-6" strokeWidth={3} />}
+                      {s.saving ? (
+                        <Loader2 className="size-5 animate-spin" />
+                      ) : s.queued ? (
+                        <CloudOff className="size-5" aria-label="guardada no celular" />
+                      ) : (
+                        <Check className="size-6" strokeWidth={3} />
+                      )}
                     </button>
                   </div>
                 ))}
@@ -437,7 +643,16 @@ export function WorkoutLogger({
         logId={logId}
         doneCount={doneCount}
         totalCount={allSets.length}
+        online={online}
+        queuedCount={queuedCount}
       />
+
+      {toast && (
+        <div role="status" className="fixed inset-x-4 top-20 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
+          <Trophy className="size-5 shrink-0 text-amber-400" />
+          <span className="flex-1">{toast}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -457,12 +672,16 @@ function FinishModal({
   logId,
   doneCount,
   totalCount,
+  online,
+  queuedCount,
 }: {
   open: boolean;
   onClose: () => void;
   logId: string;
   doneCount: number;
   totalCount: number;
+  online: boolean;
+  queuedCount: number;
 }) {
   const [state, formAction] = useFormAction(finishWorkout.bind(null, logId));
   const [effort, setEffort] = useState<number | null>(Number(fieldValue(state, "perceived_effort", "")) || null);
@@ -521,10 +740,58 @@ function FinishModal({
           />
         </div>
         <FormMessage state={state} />
-        <SubmitButton size="lg" className="w-full" pendingText="Salvando...">
+        {(!online || queuedCount > 0) && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+            <CloudOff className="mt-0.5 size-4 shrink-0" />
+            {online
+              ? "Enviando as séries guardadas no celular… Aguarde um instante para concluir."
+              : "Sem internet agora. Suas séries estão guardadas no celular — conclua quando o sinal voltar."}
+          </p>
+        )}
+        <SubmitButton size="lg" className="w-full" pendingText="Salvando..." disabled={!online || queuedCount > 0}>
           <Flag /> Concluir treino
         </SubmitButton>
       </form>
     </Modal>
+  );
+}
+
+/** Convite para ativar notificações (aviso do fim do descanso fora do app). Some para sempre ao fechar. */
+function RestNotificationHint() {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      try {
+        const supported = typeof Notification !== "undefined" && "serviceWorker" in navigator;
+        setShow(supported && Notification.permission !== "granted" && !localStorage.getItem("dica-descanso-fechada"));
+      } catch {
+        setShow(false);
+      }
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  return (
+    <div className="flex items-start gap-2 rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+      <Bell className="mt-0.5 size-4 shrink-0" />
+      <p className="flex-1">
+        Quer ser avisado quando o descanso acabar, mesmo usando outro app?{" "}
+        <Link href="/aluno/notificacoes" className="font-medium underline">
+          Ative as notificações
+        </Link>
+        .
+      </p>
+      <button
+        type="button"
+        aria-label="Fechar dica"
+        onClick={() => {
+          localStorage.setItem("dica-descanso-fechada", "1");
+          setShow(false);
+        }}
+        className="-m-1 rounded p-1 text-sky-700 hover:bg-sky-100"
+      >
+        <X className="size-4" />
+      </button>
+    </div>
   );
 }

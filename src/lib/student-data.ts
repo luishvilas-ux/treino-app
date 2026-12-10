@@ -95,3 +95,22 @@ export async function getLoadSuggestions(
   }
   return result;
 }
+
+/** Maior carga já feita em cada exercício (séries concluídas), sem contar o treino atual. */
+export async function getBestLoads(supabase: Supabase, exerciseIds: string[], excludeLogId: string) {
+  const map = new Map<string, number>();
+  if (exerciseIds.length === 0) return map;
+  const { data } = await supabase
+    .from("set_logs")
+    .select("exercise_id, load_kg")
+    .in("exercise_id", exerciseIds)
+    .eq("completed", true)
+    .neq("workout_log_id", excludeLogId)
+    .not("load_kg", "is", null)
+    .order("load_kg", { ascending: false })
+    .limit(2000);
+  for (const row of data ?? []) {
+    if (row.exercise_id && row.load_kg != null) map.set(row.exercise_id, Math.max(map.get(row.exercise_id) ?? 0, Number(row.load_kg)));
+  }
+  return map;
+}

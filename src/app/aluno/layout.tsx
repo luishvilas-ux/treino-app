@@ -4,6 +4,7 @@ import { Bell, Dumbbell, LogOut } from "lucide-react";
 import { signOut } from "@/app/auth/actions";
 import { StudentNav, StudentNavStatic } from "@/components/student/nav";
 import { UnreadBadge } from "@/components/notifications/inbox";
+import { OfflineSync } from "@/components/student/offline-sync";
 
 export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
   return (
@@ -41,6 +42,7 @@ export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
 
       <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-5 pb-28 print:max-w-none print:p-0">{children}</main>
 
+      <OfflineSync />
       <Suspense fallback={<StudentNavStatic />}>
         <StudentNav />
       </Suspense>

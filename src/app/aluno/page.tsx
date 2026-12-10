@@ -1,16 +1,18 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Lock, Share2, Trophy } from "lucide-react";
+import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Flame, Lock, Medal, Share2, Trophy } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { cn, deadlineLabel, formatDate, formatDateTime, hoursAgoIso, planDeadline, plural, relativeDay, todayBR } from "@/lib/utils";
+import { cn, daysAgoIso, deadlineLabel, formatDate, formatDateTime, hoursAgoIso, planDeadline, plural, relativeDay, toBRDate, todayBR } from "@/lib/utils";
 import { StudentFeedbackCard } from "@/components/feedback/student-feedback-card";
 import { feedbackAvailability } from "@/lib/feedback/core";
 import { getFeedbackSettings } from "@/lib/feedback/data";
+import { weekStreaks } from "@/lib/progress/core";
+import { StudentOnboarding } from "@/components/onboarding/student-onboarding";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
@@ -45,7 +47,7 @@ async function StudentHome() {
     );
   }
 
-  const [{ data: plans }, { data: logs }] = await Promise.all([
+  const [{ data: plans }, { data: logs }, { data: recentDays }] = await Promise.all([
     supabase
       .from("workout_plans")
       .select("id, name, description, end_date, sessions:workout_sessions(id, name, description, position, exercises:session_exercises(id))")
@@ -55,6 +57,13 @@ async function StudentHome() {
       .select("id, session_id, session_name, started_at, finished_at, perceived_effort")
       .order("started_at", { ascending: false })
       .limit(40),
+    supabase
+      .from("workout_logs")
+      .select("finished_at")
+      .eq("student_id", profile.id)
+      .not("finished_at", "is", null)
+      .gte("finished_at", daysAgoIso(400))
+      .limit(2000),
   ]);
 
   // Contagem de treinos concluídos em cada ficha (desde o início dela).
@@ -75,6 +84,10 @@ async function StudentHome() {
   ]);
   const feedbackByPlan = new Map((feedbacks ?? []).map((f) => [f.plan_id, f.status]));
   const today = todayBR();
+  const streak = weekStreaks(
+    (recentDays ?? []).map((d) => toBRDate(d.finished_at!)),
+    today,
+  );
 
   const doneByPlan = new Map<string, number>();
   for (const l of planLogs ?? []) if (l.plan_id) doneByPlan.set(l.plan_id, (doneByPlan.get(l.plan_id) ?? 0) + 1);
@@ -94,6 +107,29 @@ async function StudentHome() {
         <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}! 💪</h1>
         <p className="text-zinc-500">Escolha o treino de hoje.</p>
       </div>
+
+      <StudentOnboarding hasWorkout={(recentDays ?? []).length > 0 || finished.length > 0} />
+
+      {finished.length > 0 && (
+        <Link
+          href="/aluno/conquistas"
+          className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm active:bg-zinc-50"
+        >
+          {streak.current > 0 ? <Flame className="size-5 shrink-0 text-orange-500" /> : <Medal className="size-5 shrink-0 text-amber-500" />}
+          <span className="min-w-0 flex-1">
+            {streak.current > 0 ? (
+              <>
+                <strong>{plural(streak.current, "semana seguida", "semanas seguidas")}</strong> treinando
+                {!streak.trainedThisWeek && " · treine esta semana para manter"}
+              </>
+            ) : (
+              "Treine esta semana para começar uma sequência"
+            )}
+          </span>
+          <span className="shrink-0 text-brand-700">Conquistas</span>
+          <ChevronRight className="size-4 shrink-0 text-zinc-300" />
+        </Link>
+      )}
 
       {openLog && (
         <Card className="border-brand-600 bg-brand-50 p-4">
