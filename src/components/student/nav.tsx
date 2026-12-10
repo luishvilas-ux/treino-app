@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Dumbbell, History, Ruler, TrendingUp } from "lucide-react";
+import { CircleUser, Dumbbell, History, Ruler, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -10,17 +10,23 @@ const ITEMS = [
   { href: "/aluno/cargas", label: "Cargas", icon: TrendingUp },
   { href: "/aluno/avaliacao", label: "Corpo", icon: Ruler },
   { href: "/aluno/historico", label: "Histórico", icon: History },
+  { href: "/aluno/perfil", label: "Perfil", icon: CircleUser },
 ] as const;
+
+// Páginas que abrem pelo Perfil continuam com "Perfil" destacado.
+const PROFILE_PAGES = ["/aluno/perfil", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
 
 function NavList({ pathname }: { pathname: string | null }) {
   return (
-    <ul className="mx-auto grid max-w-lg grid-cols-4">
+    <ul className="mx-auto grid max-w-lg grid-cols-5">
       {ITEMS.map((item) => {
         const active =
           pathname !== null &&
           ("exact" in item && item.exact
             ? pathname === item.href || pathname.startsWith("/aluno/treino/")
-            : pathname.startsWith(item.href));
+            : item.href === "/aluno/perfil"
+              ? PROFILE_PAGES.some((p) => pathname.startsWith(p))
+              : pathname.startsWith(item.href));
         const Icon = item.icon;
         return (
           <li key={item.href}>
@@ -48,7 +54,7 @@ export function StudentNav() {
   if (pathname?.startsWith("/aluno/registro/")) return null;
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       aria-label="Menu principal"
     >
       <NavList pathname={pathname} />
@@ -58,7 +64,7 @@ export function StudentNav() {
 
 export function StudentNavStatic() {
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-white/95 pb-[env(safe-area-inset-bottom)]">
+    <nav className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-surface/95 pb-[env(safe-area-inset-bottom)]">
       <NavList pathname={null} />
     </nav>
   );

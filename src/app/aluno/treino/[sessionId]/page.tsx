@@ -72,7 +72,7 @@ async function SessionPreview({ params }: { params: Promise<{ sessionId: string 
               <Card className={cn("p-4", groupCardClass(group))}>
                 <GroupBanner group={group} className="mb-2" />
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white">
+                  <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-sm font-bold text-white dark:text-zinc-50">
                     {i + 1}
                   </span>
                   <div className="min-w-0 flex-1">

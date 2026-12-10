@@ -86,6 +86,18 @@ export function weekStreaks(dates: string[], today: string) {
   return { current, best, trainedThisWeek: prev === thisWeek };
 }
 
+const WEEK_LETTERS = ["S", "T", "Q", "Q", "S", "S", "D"];
+
+/** Os 7 dias (segunda a domingo) da semana de hoje, marcando treinos feitos. */
+export function weekDays(dates: string[], today: string) {
+  const start = utc(weekStart(today));
+  const done = new Set(dates);
+  return WEEK_LETTERS.map((letter, i) => {
+    const date = iso(start + i * DAY);
+    return { date, letter, done: done.has(date), isToday: date === today, isFuture: date > today };
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Conquistas
 // ---------------------------------------------------------------------------

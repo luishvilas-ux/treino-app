@@ -48,7 +48,7 @@ export function ReactionForm({
               onClick={() => setEmoji(emoji === e ? null : e)}
               className={cn(
                 "flex size-11 items-center justify-center rounded-full border text-xl transition",
-                emoji === e ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600/20" : "border-zinc-200 bg-white hover:bg-zinc-50",
+                emoji === e ? "border-brand-600 bg-brand-50 ring-2 ring-brand-600/20" : "border-zinc-200 bg-surface hover:bg-zinc-50",
               )}
             >
               {e}

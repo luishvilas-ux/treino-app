@@ -54,7 +54,7 @@ export function BeforeAfter({ entries }: { entries: PhotoEntry[] }) {
               onClick={() => setPose(p.key)}
               className={cn(
                 "rounded-full border px-3 py-1 text-sm",
-                p.key === current.key ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-white text-zinc-700",
+                p.key === current.key ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-surface text-zinc-700",
               )}
             >
               {p.label}

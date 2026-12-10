@@ -60,7 +60,7 @@ export function EvolutionChart({ metrics }: { metrics: Metric[] }) {
               "shrink-0 rounded-full border px-3 py-1 text-sm",
               m.key === metric.key
                 ? "border-brand-600 bg-brand-600 text-white"
-                : "border-zinc-200 bg-white text-zinc-700 hover:bg-zinc-50",
+                : "border-zinc-200 bg-surface text-zinc-700 hover:bg-zinc-50",
             )}
           >
             {m.label}
@@ -90,7 +90,7 @@ export function EvolutionChart({ metrics }: { metrics: Metric[] }) {
       >
         {ticks.map((t, i) => (
           <g key={i}>
-            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} stroke="#e4e4e7" strokeWidth={1} />
+            <line x1={pad.l} x2={W - pad.r} y1={y(t)} y2={y(t)} className="stroke-zinc-200" strokeWidth={1} />
             <text x={pad.l - 6} y={y(t) + 3.5} textAnchor="end" className="fill-zinc-400 text-[10px] tabular-nums">
               {t.toLocaleString("pt-BR", { maximumFractionDigits: max - min < 6 ? 1 : 0 })}
             </text>
@@ -103,7 +103,7 @@ export function EvolutionChart({ metrics }: { metrics: Metric[] }) {
           {formatDate(last.date)}
         </text>
         {hover !== null && (
-          <line x1={x(sel)} x2={x(sel)} y1={pad.t} y2={H - pad.b} stroke="#a1a1aa" strokeWidth={1} strokeDasharray="3 3" />
+          <line x1={x(sel)} x2={x(sel)} y1={pad.t} y2={H - pad.b} className="stroke-zinc-400" strokeWidth={1} strokeDasharray="3 3" />
         )}
         <path d={path} fill="none" stroke="var(--color-brand-600)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {pts.map((p, i) => (

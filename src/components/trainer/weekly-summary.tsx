@@ -1,10 +1,11 @@
 import "server-only";
 import { cache } from "react";
 import Link from "next/link";
-import { CalendarRange, Trophy, UserX } from "lucide-react";
+import { CalendarRange, ChevronDown, Trophy, UserX } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { daysAgoIso, formatKg, plural } from "@/lib/utils";
 
 /** A partir de quantos dias sem treinar o aluno aparece como "sumido". */
@@ -92,8 +93,9 @@ export async function InactiveStudents() {
         <ul className="divide-y divide-zinc-100">
           {missing.map((s) => (
             <li key={s.id}>
-              <Link href={`/treinador/alunos/${s.id}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
-                <span className="truncate font-medium">{s.name}</span>
+              <Link href={`/treinador/alunos/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
+                <Avatar name={s.name} id={s.id} size="sm" />
+                <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
                 <Badge tone="danger" className="shrink-0">
                   {s.never ? `nunca treinou (cadastro há ${s.days} dias)` : `${s.days} dias sem treinar`}
                 </Badge>
@@ -112,6 +114,9 @@ export async function WeeklySummary() {
   if (!data.length) return null;
   const sorted = [...data].sort((a, b) => b.workouts - a.workouts || a.name.localeCompare(b.name));
   const total = data.reduce((n, s) => n + s.workouts, 0);
+  // Quem treinou aparece; quem não treinou fica recolhido (os sumidos já têm o próprio aviso).
+  const active = sorted.filter((s) => s.workouts > 0);
+  const idle = sorted.filter((s) => s.workouts === 0);
 
   return (
     <Card className="mt-6">
@@ -124,31 +129,52 @@ export async function WeeklySummary() {
         </p>
       </CardHeader>
       <CardContent className="p-0 sm:p-0">
-        <ul className="divide-y divide-zinc-100">
-          {sorted.map((s) => (
-            <li key={s.id}>
-              <Link href={`/treinador/alunos/${s.id}`} className="flex flex-col gap-1 px-4 py-3 hover:bg-zinc-50 sm:px-5">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="truncate font-medium">{s.name}</span>
-                  <Badge tone={s.workouts ? "success" : "neutral"} className="shrink-0">
-                    {plural(s.workouts, "treino", "treinos")}
-                  </Badge>
-                </div>
-                {s.records.length > 0 && (
-                  <p className="flex flex-wrap items-center gap-1 text-sm text-amber-700">
-                    <Trophy className="size-3.5" /> Recorde:{" "}
-                    {s.records
-                      .slice(0, 3)
-                      .map((r) => `${r.exercise} ${formatKg(r.load)}`)
-                      .join(" · ")}
-                    {s.records.length > 3 && ` +${s.records.length - 3}`}
-                  </p>
-                )}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <WeekRows rows={active} />
+        {idle.length > 0 && (
+          <details className="group border-t border-zinc-100">
+            <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm text-zinc-500 hover:bg-zinc-50 sm:px-5 [&::-webkit-details-marker]:hidden">
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+              {active.length ? "Sem treino na semana" : "Ver alunos"} ({idle.length})
+            </summary>
+            <div className="border-t border-zinc-100">
+              <WeekRows rows={idle} />
+            </div>
+          </details>
+        )}
       </CardContent>
     </Card>
+  );
+}
+
+function WeekRows({ rows }: { rows: StudentWeek[] }) {
+  if (!rows.length) return null;
+  return (
+    <ul className="divide-y divide-zinc-100">
+      {rows.map((s) => (
+        <li key={s.id}>
+          <Link href={`/treinador/alunos/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
+            <Avatar name={s.name} id={s.id} size="sm" />
+            <div className="flex min-w-0 flex-1 flex-col gap-1">
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-medium">{s.name}</span>
+                <Badge tone={s.workouts ? "success" : "neutral"} className="shrink-0">
+                  {plural(s.workouts, "treino", "treinos")}
+                </Badge>
+              </div>
+              {s.records.length > 0 && (
+                <p className="flex flex-wrap items-center gap-1 text-sm text-amber-700">
+                  <Trophy className="size-3.5" /> Recorde:{" "}
+                  {s.records
+                    .slice(0, 3)
+                    .map((r) => `${r.exercise} ${formatKg(r.load)}`)
+                    .join(" · ")}
+                  {s.records.length > 3 && ` +${s.records.length - 3}`}
+                </p>
+              )}
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }

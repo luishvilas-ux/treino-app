@@ -56,7 +56,7 @@ export function TrainerChecklist({ items }: { items: ChecklistItem[] }) {
               <span
                 className={cn(
                   "flex size-6 shrink-0 items-center justify-center rounded-full border",
-                  i.done ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white",
+                  i.done ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-surface",
                 )}
               >
                 {i.done && <Check className="size-4" />}

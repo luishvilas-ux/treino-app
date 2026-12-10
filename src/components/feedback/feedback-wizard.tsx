@@ -317,7 +317,7 @@ export function FeedbackWizard({
                             ? n >= 7
                               ? "border-red-600 bg-red-600 text-white"
                               : "border-amber-500 bg-amber-500 text-white"
-                            : "border-zinc-200 bg-white text-zinc-700",
+                            : "border-zinc-200 bg-surface text-zinc-700",
                         )}
                       >
                         {n}
@@ -374,7 +374,7 @@ export function FeedbackWizard({
                   onClick={() => set("days_per_week", n)}
                   className={cn(
                     "h-12 rounded-xl border text-base font-semibold",
-                    a.days_per_week === n ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-white",
+                    a.days_per_week === n ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-surface",
                   )}
                 >
                   {n}
@@ -438,7 +438,7 @@ export function FeedbackWizard({
       {error && <FormMessage state={{ error }} />}
 
       {/* Navegação */}
-      <div className="sticky bottom-20 z-10 -mx-1 flex gap-2 rounded-xl bg-white/95 p-1 backdrop-blur">
+      <div className="sticky bottom-20 z-10 -mx-1 flex gap-2 rounded-xl bg-surface/95 p-1 backdrop-blur">
         {step > 0 && (
           <Button variant="outline" size="lg" onClick={() => go(step - 1)} disabled={pending}>
             <ArrowLeft /> Voltar
@@ -503,7 +503,7 @@ function BigOption({ selected, onClick, children }: { selected: boolean; onClick
       onClick={onClick}
       className={cn(
         "flex min-h-12 items-center gap-2 rounded-xl border px-4 py-3 text-left text-base font-medium transition-colors",
-        selected ? "border-brand-600 bg-brand-50 text-brand-800 ring-2 ring-brand-600/20" : "border-zinc-200 bg-white active:bg-zinc-50",
+        selected ? "border-brand-600 bg-brand-50 text-brand-800 ring-2 ring-brand-600/20" : "border-zinc-200 bg-surface active:bg-zinc-50",
       )}
     >
       {children}
@@ -557,7 +557,7 @@ function Chips({
             onClick={() => onToggle(o.value)}
             className={cn(
               "min-h-10 rounded-full border px-3.5 py-2 text-sm font-medium transition-colors",
-              on ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white text-zinc-700 active:bg-zinc-50",
+              on ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-surface text-zinc-700 active:bg-zinc-50",
             )}
           >
             {on && <Check className="mr-1 -ml-0.5 inline size-3.5" />}
@@ -572,8 +572,8 @@ function Chips({
 const EX_TAGS = [
   { key: "keep_exercise_ids", label: "Manter", on: "border-brand-600 bg-brand-600 text-white" },
   { key: "replace_exercise_ids", label: "Substituir", on: "border-amber-500 bg-amber-500 text-white" },
-  { key: "liked_exercise_ids", label: "Mais gostei", on: "border-sky-600 bg-sky-600 text-white" },
-  { key: "hard_exercise_ids", label: "Tive dificuldade", on: "border-zinc-700 bg-zinc-700 text-white" },
+  { key: "liked_exercise_ids", label: "Mais gostei", on: "border-sky-600 bg-sky-600 text-white dark:text-zinc-50" },
+  { key: "hard_exercise_ids", label: "Tive dificuldade", on: "border-zinc-700 bg-zinc-700 text-white dark:text-zinc-50" },
 ] as const;
 
 function ExerciseRow({ exercise, a, setA }: { exercise: Exercise; a: FeedbackAnswers; setA: (a: FeedbackAnswers) => void }) {
@@ -602,7 +602,7 @@ function ExerciseRow({ exercise, a, setA }: { exercise: Exercise; a: FeedbackAns
               onClick={() => toggleTag(t.key)}
               className={cn(
                 "min-h-9 rounded-full border px-3 py-1.5 text-xs font-medium",
-                on ? t.on : "border-zinc-300 bg-white text-zinc-600",
+                on ? t.on : "border-zinc-300 bg-surface text-zinc-600",
               )}
             >
               {t.label}

@@ -42,7 +42,7 @@ export function Modal({
         if (e.target === ref.current) onClose(); // clique fora
       }}
       className={cn(
-        "m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl bg-white p-0 text-zinc-900 shadow-xl",
+        "m-0 mt-auto max-h-[92dvh] w-full max-w-none rounded-t-2xl bg-surface p-0 text-zinc-900 shadow-xl",
         "sm:m-auto sm:max-w-lg sm:rounded-2xl",
         className,
       )}

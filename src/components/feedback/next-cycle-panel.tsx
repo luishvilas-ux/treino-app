@@ -54,7 +54,7 @@ export async function NextCyclePanel({
         <span className="text-xs font-normal text-sky-700 group-open:hidden">mostrar</span>
         <span className="hidden text-xs font-normal text-sky-700 group-open:inline">recolher</span>
       </summary>
-      <div className="flex flex-col gap-4 border-t border-sky-100 bg-white p-3 text-sm sm:p-4">
+      <div className="flex flex-col gap-4 border-t border-sky-100 bg-surface p-3 text-sm sm:p-4">
         <p className="text-xs text-zinc-500">
           Feedback do ciclo “{previous?.plan.name ?? fb.plan_name}”
           {fb.submitted_at && ` · enviado em ${formatDate(fb.submitted_at.slice(0, 10))}`} · autodeclarado pelo aluno

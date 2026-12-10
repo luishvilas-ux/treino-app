@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/ui/form-message";
-import { initials } from "@/components/trainer/user-menu";
+import { Avatar } from "@/components/ui/avatar";
 
 export const metadata: Metadata = { title: "Alunos" };
 
@@ -101,13 +101,7 @@ async function StudentsList({ searchParams }: { searchParams: Promise<Search> })
               return (
                 <li key={s.id}>
                   <Link href={`/treinador/alunos/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
-                    <div
-                      className={`flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
-                        s.is_active ? "bg-brand-100 text-brand-800" : "bg-zinc-100 text-zinc-500"
-                      }`}
-                    >
-                      {initials(s.full_name || s.email)}
-                    </div>
+                    <Avatar name={s.full_name || s.email} id={s.id} className={s.is_active ? undefined : "opacity-50 grayscale"} />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="truncate font-medium">{s.full_name || s.email}</p>

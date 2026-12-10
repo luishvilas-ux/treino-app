@@ -39,7 +39,7 @@ function Step({
         <span
           className={cn(
             "flex size-6 shrink-0 items-center justify-center rounded-full border",
-            done ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white",
+            done ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-surface",
           )}
         >
           {done && <Check className="size-4" />}

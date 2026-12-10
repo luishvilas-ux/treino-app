@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, BarChart3, Bell, Quote, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
+import { Activity, Bell, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
 import { LatePayments } from "@/components/trainer/late-payments";
@@ -12,7 +12,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
-import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
+import { ListSkeleton, StatsSkeleton } from "@/components/ui/skeleton";
+import { Avatar } from "@/components/ui/avatar";
 import { cn, daysAgoIso, deadlineLabel, formatDate, formatDateTime, planDeadline, plural, todayBR, PLAN_REMINDER_DAYS } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Início" };
@@ -31,12 +32,6 @@ export default function TrainerHomePage() {
                 <UnreadBadge />
               </Suspense>
             </Link>
-            <Link href="/treinador/frases" className={buttonVariants({ variant: "outline" })} aria-label="Frases motivacionais">
-              <Quote /> <span className="hidden sm:inline">Frases</span>
-            </Link>
-            <Link href="/treinador/painel" className={buttonVariants({ variant: "outline" })}>
-              <BarChart3 /> Painel do mês
-            </Link>
             <Link href="/treinador/alunos/novo" className={buttonVariants({ variant: "outline" })}>
               <Plus /> Aluno
             </Link>
@@ -47,13 +42,7 @@ export default function TrainerHomePage() {
         }
       />
       <Suspense
-        fallback={
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-24" />
-            ))}
-          </div>
-        }
+        fallback={<StatsSkeleton />}
       >
         <Stats />
       </Suspense>
@@ -170,9 +159,10 @@ async function PlansToRenew() {
               <li key={p.id}>
                 <Link
                   href={`/treinador/fichas/${p.id}`}
-                  className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
+                  className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
                 >
-                  <div className="min-w-0">
+                  <Avatar name={p.student?.full_name ?? "?"} id={p.student?.id} size="sm" />
+                  <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{p.student?.full_name}</p>
                     <p className="truncate text-sm text-zinc-500">
                       {p.name} · {plural(done.get(p.id) ?? 0, "treino feito", "treinos feitos")}
@@ -210,9 +200,10 @@ async function RecentWorkouts() {
         <li key={log.id}>
           <Link
             href={`/treinador/treinos/${log.id}`}
-            className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
+            className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5"
           >
-            <div className="min-w-0">
+            <Avatar name={log.student?.full_name ?? "?"} id={log.student?.id} size="sm" />
+            <div className="min-w-0 flex-1">
               <p className="truncate font-medium">{log.student?.full_name}</p>
               <p className="text-sm text-zinc-500">
                 {log.session_name} · {formatDateTime(log.finished_at)}

@@ -84,7 +84,7 @@ export function PlanPrint({ plan, backHref }: { plan: PrintablePlan; backHref: s
         Para PDF: toque em <strong>Imprimir / salvar PDF</strong> e escolha <strong>&quot;Salvar como PDF&quot;</strong> no lugar da impressora.
       </p>
 
-      <article className="rounded-xl border border-zinc-200 bg-white p-5 text-sm print:border-0 print:p-0">
+      <article className="rounded-xl border border-zinc-200 bg-surface p-5 text-sm print:border-0 print:p-0">
         <header className="mb-4 border-b border-zinc-200 pb-3">
           <h1 className="text-xl font-bold">{plan.name}</h1>
           <p className="text-zinc-600">

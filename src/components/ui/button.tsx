@@ -2,12 +2,12 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 const variants = {
-  primary: "bg-brand-600 text-white hover:bg-brand-700 shadow-sm",
-  secondary: "bg-zinc-900 text-white hover:bg-zinc-800 shadow-sm",
-  outline: "border border-zinc-300 bg-white text-zinc-900 hover:bg-zinc-50",
+  primary: "bg-brand-600 text-white hover:bg-brand-700 dark:hover:bg-brand-500 shadow-sm",
+  secondary: "bg-zinc-900 text-white dark:text-zinc-50 hover:bg-zinc-800 shadow-sm",
+  outline: "border border-zinc-300 bg-surface text-zinc-900 hover:bg-zinc-50",
   ghost: "text-zinc-700 hover:bg-zinc-100",
-  destructive: "bg-red-600 text-white hover:bg-red-700 shadow-sm",
-  "destructive-outline": "border border-red-200 bg-white text-red-700 hover:bg-red-50",
+  destructive: "bg-red-600 text-white hover:bg-red-700 dark:hover:bg-red-600 shadow-sm",
+  "destructive-outline": "border border-red-200 bg-surface text-red-700 hover:bg-red-50",
 } as const;
 
 const sizes = {

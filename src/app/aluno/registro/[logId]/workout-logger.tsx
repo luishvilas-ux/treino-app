@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Bell, Check, CloudOff, Flag, Minus, Plus, SkipForward, Timer, Trash2, Trophy, Loader2, X } from "lucide-react";
+import { ArrowLeft, Bell, Check, ChevronDown, CloudOff, Flag, Minus, Plus, SkipForward, Timer, Trash2, Trophy, Loader2, X } from "lucide-react";
 import { saveSet, finishWorkout, discardWorkout } from "@/app/aluno/actions";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -258,6 +258,20 @@ export function WorkoutLogger({
     Object.fromEntries(exercises.map((ex) => [ex.id, initialSets(ex)])),
   );
   const [rest, setRest] = useState<Rest | null>(null);
+  // Exercícios concluídos ficam recolhidos, exceto o último mexido e os que o aluno abriu.
+  const [lastTouched, setLastTouched] = useState<string | null>(null);
+  const [opened, setOpened] = useState<Set<string>>(() => new Set());
+  // Ao recolher um exercício acima, mantém na tela o exercício que o aluno está mexendo.
+  const anchor = useRef<{ id: string; top: number } | null>(null);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    if (!a) return;
+    const el = document.getElementById(`ex-${a.id}`);
+    if (!el) return;
+    const diff = el.getBoundingClientRect().top - a.top;
+    if (Math.abs(diff) > 1) window.scrollBy(0, diff);
+  }, [lastTouched]);
   const [warmup, stretch] = useMemo(() => {
     const focus = sessionFocus(exercises.map((e) => e.muscleGroup));
     return [warmupFor(focus), stretchFor(focus)];
@@ -397,6 +411,20 @@ export function WorkoutLogger({
   function toggleSet(ex: LoggerExercise, index: number) {
     const current = sets[ex.id][index];
     const completing = !current.completed;
+    if (lastTouched !== ex.id) {
+      const el = document.getElementById(`ex-${ex.id}`);
+      if (el) anchor.current = { id: ex.id, top: el.getBoundingClientRect().top };
+    }
+    setLastTouched(ex.id);
+    // Terminou o exercício: rola até o próximo que falta.
+    if (completing && sets[ex.id].every((s, i) => i === index || s.completed)) {
+      const next = exercises.find((e) => e.id !== ex.id && !sets[e.id].every((s) => s.completed));
+      if (next) {
+        setTimeout(() => {
+          document.getElementById(`ex-${next.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+        }, 350);
+      }
+    }
     const next: SetState = {
       ...current,
       completed: completing,
@@ -443,6 +471,7 @@ export function WorkoutLogger({
   const queuedCount = allSets.filter((s) => s.queued).length;
   const doneCount = allSets.filter((s) => s.completed).length;
   const progress = allSets.length ? Math.round((doneCount / allSets.length) * 100) : 0;
+  const currentId = exercises.find((e) => !sets[e.id].every((s) => s.completed))?.id ?? null;
   const elapsed = now ? (now - new Date(startedAt).getTime()) / 1000 : null;
 
   return (
@@ -482,13 +511,66 @@ export function WorkoutLogger({
       {exercises.map((ex, exIndex) => {
         const list = sets[ex.id];
         const allDone = list.every((s) => s.completed);
+        const isCurrent = ex.id === currentId;
+        const collapsed = allDone && ex.id !== lastTouched && !opened.has(ex.id);
+        if (collapsed) {
+          const top = Math.max(0, ...list.map((s) => parseNum(s.load) ?? 0));
+          return (
+            <button
+              key={ex.id}
+              id={`ex-${ex.id}`}
+              type="button"
+              onClick={() => setOpened((o) => new Set(o).add(ex.id))}
+              className="flex w-full scroll-mt-32 items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-left"
+              aria-label={`${ex.name}: concluído. Toque para abrir`}
+            >
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
+                <Check className="size-4" strokeWidth={3} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{ex.name}</span>
+                <span className="block text-sm text-zinc-500">
+                  {list.length} {list.length === 1 ? "série" : "séries"}
+                  {top > 0 && ` · até ${formatKg(top)}`}
+                </span>
+              </span>
+              <ChevronDown className="size-5 shrink-0 text-zinc-400" />
+            </button>
+          );
+        }
         return (
-          <Card key={ex.id} className={cn("overflow-hidden", groupCardClass(ex.group), allDone && "ring-2 ring-brand-500/40")}>
+          <Card
+            key={ex.id}
+            id={`ex-${ex.id}`}
+            className={cn(
+              "scroll-mt-32 overflow-hidden",
+              groupCardClass(ex.group),
+              allDone && "ring-2 ring-brand-500/40",
+              isCurrent && doneCount > 0 && "border-brand-600 ring-2 ring-brand-600/15",
+            )}
+          >
             <GroupBanner group={ex.group} className="px-4 pt-3" />
             <div className="flex items-start justify-between gap-3 p-4 pb-2">
               <div className="min-w-0">
-                <p className="text-xs font-medium text-zinc-500">
+                <p className="flex items-center gap-2 text-xs font-medium text-zinc-500">
                   {exIndex + 1}. {ex.muscleGroup}
+                  {isCurrent && doneCount > 0 && <Badge tone="success">Agora</Badge>}
+                  {allDone && (
+                    <button
+                      type="button"
+                      className="text-brand-700 underline-offset-2 hover:underline"
+                      onClick={() => {
+                        setOpened((o) => {
+                          const n = new Set(o);
+                          n.delete(ex.id);
+                          return n;
+                        });
+                        if (lastTouched === ex.id) setLastTouched(null);
+                      }}
+                    >
+                      Recolher
+                    </button>
+                  )}
                 </p>
                 <h2 className="text-base font-semibold leading-snug">{ex.name}</h2>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -511,7 +593,7 @@ export function WorkoutLogger({
                 <TechniqueHint technique={ex.technique} group={ex.group} className="mt-2" />
                 {ex.notes && <p className="mt-1 text-sm text-zinc-600">{ex.notes}</p>}
               </div>
-              {(ex.videoUrl || ex.tips) && <VideoButton url={ex.videoUrl} title={ex.name} tips={ex.tips} />}
+              {(ex.videoUrl || ex.tips) && <VideoButton url={ex.videoUrl} title={ex.name} tips={ex.tips} compact className="px-2.5" />}
             </div>
 
             <div className="px-4 pb-3">
@@ -538,7 +620,7 @@ export function WorkoutLogger({
                       value={s.load}
                       onChange={(e) => changeLoad(ex, i, e.target.value.replace(/[^\d.,]/g, ""))}
                       onBlur={() => s.completed && persist(ex.id, i, s)}
-                      className="h-12 w-full rounded-lg border border-zinc-300 bg-white text-center text-lg font-semibold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+                      className="h-12 w-full rounded-lg border border-zinc-300 bg-surface text-center text-lg font-semibold tabular-nums focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                     />
                     <input
                       inputMode="numeric"
@@ -547,7 +629,7 @@ export function WorkoutLogger({
                       value={s.reps}
                       onChange={(e) => updateSet(ex.id, i, { reps: e.target.value.replace(/\D/g, "") })}
                       onBlur={() => s.completed && persist(ex.id, i, s)}
-                      className="h-12 w-full rounded-lg border border-zinc-300 bg-white text-center text-lg font-semibold tabular-nums placeholder:text-zinc-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
+                      className="h-12 w-full rounded-lg border border-zinc-300 bg-surface text-center text-lg font-semibold tabular-nums placeholder:text-zinc-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20"
                     />
                     <button
                       type="button"
@@ -558,7 +640,7 @@ export function WorkoutLogger({
                         "flex h-12 w-14 items-center justify-center rounded-lg border-2 transition-colors",
                         s.completed
                           ? "border-brand-600 bg-brand-600 text-white"
-                          : "border-zinc-300 bg-white text-zinc-400 hover:border-brand-600 hover:text-brand-600",
+                          : "border-zinc-300 bg-surface text-zinc-400 hover:border-brand-600 hover:text-brand-600",
                         s.error && "border-red-500",
                         s.queued && "border-amber-500 bg-amber-500",
                       )}
@@ -610,7 +692,7 @@ export function WorkoutLogger({
 
       {/* Cronômetro de descanso */}
       {rest && restLeft !== null && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-white/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-zinc-200 bg-surface/95 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-4px_20px_rgba(0,0,0,0.08)] backdrop-blur">
           <div className="mx-auto flex max-w-lg items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs text-zinc-500">
@@ -730,7 +812,7 @@ function FinishModal({
                       : n >= 7
                         ? "border-amber-500 bg-amber-500 text-white"
                         : "border-brand-600 bg-brand-600 text-white"
-                    : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-400",
+                    : "border-zinc-200 bg-surface text-zinc-700 hover:border-zinc-400",
                 )}
               >
                 {n}

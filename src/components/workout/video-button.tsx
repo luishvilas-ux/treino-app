@@ -12,11 +12,14 @@ export function VideoButton({
   title,
   tips,
   className,
+  compact = false,
 }: {
   url: string | null;
   title: string;
   tips?: string | null;
   className?: string;
+  /** Rótulo curto ("Vídeo"), para caber ao lado do nome do exercício. */
+  compact?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const videoId = getYouTubeId(url);
@@ -28,12 +31,12 @@ export function VideoButton({
         type="button"
         onClick={() => setOpen(true)}
         className={cn(
-          "inline-flex items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium text-zinc-700 active:bg-zinc-200",
+          "inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-zinc-100 px-3 py-2 text-sm font-medium whitespace-nowrap text-zinc-700 active:bg-zinc-200",
           className,
         )}
       >
         <PlayCircle className="size-4" />
-        {videoId ? "Ver vídeo" : "Dicas"}
+        {videoId ? (compact ? "Vídeo" : "Ver vídeo") : "Dicas"}
       </button>
       <Modal open={open} onClose={() => setOpen(false)} title={title}>
         <div className="flex flex-col gap-4">

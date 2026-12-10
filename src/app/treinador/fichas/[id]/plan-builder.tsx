@@ -57,7 +57,7 @@ export function PlanBuilder({
                 "flex shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors",
                 active
                   ? "border-brand-600 bg-brand-600 text-white shadow-sm"
-                  : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300",
+                  : "border-zinc-200 bg-surface text-zinc-700 hover:border-zinc-300",
               )}
             >
               {s.name}
@@ -94,7 +94,7 @@ export function PlanBuilder({
           isLast={sessions[sessions.length - 1]?.id === selected.id}
         />
       ) : (
-        <div className="flex flex-col items-center rounded-xl border border-dashed border-zinc-300 bg-white px-6 py-12 text-center">
+        <div className="flex flex-col items-center rounded-xl border border-dashed border-zinc-300 bg-surface px-6 py-12 text-center">
           <p className="font-medium">Esta ficha ainda não tem sessões</p>
           <p className="mt-1 text-sm text-zinc-500">Crie o Treino A para começar a adicionar exercícios.</p>
           <Button className="mt-4" onClick={handleAddSession} disabled={pending}>
@@ -133,7 +133,7 @@ function SessionPanel({
   const groups = computeGroups(session.exercises);
 
   return (
-    <section className="rounded-xl border border-zinc-200 bg-white shadow-xs" aria-label={session.name}>
+    <section className="rounded-xl border border-zinc-200 bg-surface shadow-xs" aria-label={session.name}>
       <header className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-100 p-4 sm:px-5">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold">{session.name}</h2>

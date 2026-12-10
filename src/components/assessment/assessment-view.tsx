@@ -162,7 +162,7 @@ export function AssessmentView({
           const folds = SKINFOLD_FIELDS.filter((f) => a[f.name] !== null);
           const photos = PHOTO_FIELDS.filter((f) => a.photos[f.name]);
           return (
-            <details key={a.id} className="group rounded-xl border border-zinc-200 bg-white" open={i === 0}>
+            <details key={a.id} className="group rounded-xl border border-zinc-200 bg-surface" open={i === 0}>
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-4">
                 <span className="font-medium">{formatDate(a.measured_on)}</span>
                 <span className="flex flex-wrap justify-end gap-1.5">

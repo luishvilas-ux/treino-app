@@ -76,7 +76,7 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
                 <Link
                   key={t.id}
                   href={`/treinador/fichas/${t.id}?usar=1${aluno ? `&aluno=${aluno}` : ""}`}
-                  className="rounded-full bg-white px-3 py-1 ring-1 ring-violet-200 hover:bg-violet-100"
+                  className="rounded-full bg-surface px-3 py-1 ring-1 ring-violet-200 hover:bg-violet-100"
                 >
                   {t.name}
                 </Link>

@@ -19,7 +19,7 @@ export function AuthShell({
           <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
           {description && <p className="mt-1 text-sm text-zinc-500">{description}</p>}
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">{children}</div>
+        <div className="rounded-2xl border border-zinc-200 bg-surface p-6 shadow-sm">{children}</div>
       </div>
     </main>
   );

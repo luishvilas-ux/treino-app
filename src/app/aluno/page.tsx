@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { CalendarClock, ChevronRight, CirclePlay, ClipboardList, Flame, Lock, Medal, Share2, Trophy } from "lucide-react";
+import { CalendarClock, Check, ChevronRight, CirclePlay, ClipboardList, Flame, Lock, Medal, Share2, Trophy } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -11,7 +11,7 @@ import { cn, daysAgoIso, deadlineLabel, formatDate, formatDateTime, hoursAgoIso,
 import { StudentFeedbackCard } from "@/components/feedback/student-feedback-card";
 import { feedbackAvailability } from "@/lib/feedback/core";
 import { getFeedbackSettings } from "@/lib/feedback/data";
-import { weekStreaks } from "@/lib/progress/core";
+import { weekDays, weekStreaks } from "@/lib/progress/core";
 import { StudentOnboarding } from "@/components/onboarding/student-onboarding";
 
 export const metadata: Metadata = { title: "Meus treinos" };
@@ -22,7 +22,8 @@ export default function StudentHomePage() {
       fallback={
         <div className="flex flex-col gap-4">
           <Skeleton className="h-8 w-40" />
-          <ListSkeleton rows={4} />
+          <Skeleton className="h-36 w-full rounded-xl" />
+          <ListSkeleton rows={3} />
         </div>
       }
     >
@@ -89,6 +90,10 @@ async function StudentHome() {
     today,
   );
 
+  const trainedDates = (recentDays ?? []).map((d) => toBRDate(d.finished_at!));
+  const week = weekDays(trainedDates, today);
+  const trainedDays = week.filter((d) => d.done).length;
+
   const doneByPlan = new Map<string, number>();
   for (const l of planLogs ?? []) if (l.plan_id) doneByPlan.set(l.plan_id, (doneByPlan.get(l.plan_id) ?? 0) + 1);
 
@@ -101,34 +106,76 @@ async function StudentHome() {
   const lastDone = new Map<string, string>();
   for (const l of finished) if (l.session_id && !lastDone.has(l.session_id)) lastDone.set(l.session_id, l.finished_at!);
 
+  // Sugestão: a sessão seguinte à última concluída de cada ficha.
+  const nextOf = (plan: NonNullable<typeof plans>[number]) => {
+    const sessions = [...plan.sessions].sort((a, b) => a.position - b.position);
+    const lastInPlan = finished.find((l) => sessions.some((s) => s.id === l.session_id));
+    if (!lastInPlan) return sessions[0];
+    const idx = sessions.findIndex((s) => s.id === lastInPlan.session_id);
+    return sessions[(idx + 1) % sessions.length];
+  };
+  const nextSession = plans?.[0] ? nextOf(plans[0]) : undefined;
+
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}! 💪</h1>
-        <p className="text-zinc-500">Escolha o treino de hoje.</p>
+        <p className="text-zinc-500">{openLog ? "Seu treino está em andamento." : "Bora treinar hoje?"}</p>
       </div>
 
       <StudentOnboarding hasWorkout={(recentDays ?? []).length > 0 || finished.length > 0} />
 
-      {finished.length > 0 && (
-        <Link
-          href="/aluno/conquistas"
-          className="flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-sm active:bg-zinc-50"
-        >
-          {streak.current > 0 ? <Flame className="size-5 shrink-0 text-orange-500" /> : <Medal className="size-5 shrink-0 text-amber-500" />}
-          <span className="min-w-0 flex-1">
-            {streak.current > 0 ? (
-              <>
-                <strong>{plural(streak.current, "semana seguida", "semanas seguidas")}</strong> treinando
-                {!streak.trainedThisWeek && " · treine esta semana para manter"}
-              </>
-            ) : (
-              "Treine esta semana para começar uma sequência"
-            )}
-          </span>
-          <span className="shrink-0 text-brand-700">Conquistas</span>
-          <ChevronRight className="size-4 shrink-0 text-zinc-300" />
-        </Link>
+      {(plans?.length ?? 0) > 0 && (
+        <Card className="p-4">
+          <div className="flex items-center justify-between">
+            <h2 className="font-semibold">Sua semana</h2>
+            <span className="text-sm text-zinc-500">{plural(trainedDays, "dia de treino", "dias de treino")}</span>
+          </div>
+          <ol className="mt-3 grid grid-cols-7 gap-1 text-center" aria-label="Treinos desta semana">
+            {week.map((d) => (
+              <li key={d.date} className="flex flex-col items-center gap-1">
+                <span className={cn("text-xs", d.isToday ? "font-semibold text-zinc-900" : "text-zinc-500")}>{d.letter}</span>
+                <span
+                  className={cn(
+                    "flex size-9 items-center justify-center rounded-full text-sm",
+                    d.done
+                      ? "bg-brand-600 text-white"
+                      : d.isFuture
+                        ? "border border-dashed border-zinc-200 text-zinc-300"
+                        : "bg-zinc-100 text-zinc-400",
+                    d.isToday && !d.done && "ring-2 ring-brand-600 ring-offset-2 ring-offset-surface",
+                  )}
+                  aria-label={`${formatDate(d.date)}${d.done ? ": treinou" : ""}`}
+                >
+                  {d.done ? <Check className="size-4.5" strokeWidth={3} /> : Number(d.date.slice(8))}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <Link
+            href="/aluno/conquistas"
+            className="mt-3 flex items-center gap-2 border-t border-zinc-100 pt-3 text-sm"
+          >
+            {streak.current > 0 ? <Flame className="size-4.5 shrink-0 text-orange-500" /> : <Medal className="size-4.5 shrink-0 text-amber-500" />}
+            <span className="min-w-0 flex-1 text-zinc-600">
+              {streak.current > 0 ? (
+                <>
+                  <strong className="text-zinc-900">{plural(streak.current, "semana seguida", "semanas seguidas")}</strong>
+                  {!streak.trainedThisWeek && " · treine esta semana para manter"}
+                </>
+              ) : (
+                "Treine esta semana para começar uma sequência"
+              )}
+            </span>
+            <span className="shrink-0 text-brand-700">Conquistas</span>
+            <ChevronRight className="size-4 shrink-0 text-zinc-300" />
+          </Link>
+          {!openLog && nextSession && (
+            <Link href={`/aluno/treino/${nextSession.id}`} className={buttonVariants({ size: "lg", className: "mt-3 w-full" })}>
+              <CirclePlay /> Começar {nextSession.name}
+            </Link>
+          )}
+        </Card>
       )}
 
       {openLog && (
@@ -151,13 +198,7 @@ async function StudentHome() {
       ) : (
         plans.map((plan) => {
           const sessions = [...plan.sessions].sort((a, b) => a.position - b.position);
-          // Sugestão: a sessão seguinte à última concluída desta ficha.
-          let nextId = sessions[0]?.id;
-          const lastInPlan = finished.find((l) => sessions.some((s) => s.id === l.session_id));
-          if (lastInPlan) {
-            const idx = sessions.findIndex((s) => s.id === lastInPlan.session_id);
-            nextId = sessions[(idx + 1) % sessions.length]?.id;
-          }
+          const nextId = nextOf(plan)?.id;
 
           const doneCount = doneByPlan.get(plan.id) ?? 0;
           const deadline = planDeadline(plan.end_date);

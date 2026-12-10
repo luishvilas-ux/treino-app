@@ -89,7 +89,7 @@ function LoadChart({ sessions }: { sessions: Session[] }) {
         <path d={d} fill="none" className="stroke-brand-600" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         {points.map((p, i) => (
           <g key={i}>
-            <circle cx={x(i)} cy={y(p.load)} r={4} className="fill-brand-600 stroke-white" strokeWidth={2}>
+            <circle cx={x(i)} cy={y(p.load)} r={4} className="fill-brand-600 stroke-surface" strokeWidth={2}>
               <title>{`${formatDate(p.date)}: ${formatKg(p.load)}${p.reps ? ` × ${p.reps}` : ""}`}</title>
             </circle>
             {/* alvo de toque maior que o ponto */}

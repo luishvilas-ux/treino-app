@@ -2,7 +2,7 @@ import { forwardRef } from "react";
 import { cn } from "@/lib/utils";
 
 const base =
-  "w-full rounded-lg border border-zinc-300 bg-white px-3 text-base text-zinc-900 shadow-xs placeholder:text-zinc-400 " +
+  "w-full rounded-lg border border-zinc-300 bg-surface px-3 text-base text-zinc-900 shadow-xs placeholder:text-zinc-400 " +
   "focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-600/20 disabled:bg-zinc-100 disabled:text-zinc-500 " +
   "aria-invalid:border-red-500 aria-invalid:ring-red-500/20 sm:text-sm";
 

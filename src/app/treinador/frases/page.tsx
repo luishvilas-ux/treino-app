@@ -56,7 +56,7 @@ async function Content() {
         <AddQuoteForm action={addQuote} />
       </Card>
 
-      <details className="rounded-xl border border-zinc-200 bg-white">
+      <details className="rounded-xl border border-zinc-200 bg-surface">
         <summary className="cursor-pointer p-4 font-semibold">Colar várias frases de uma vez</summary>
         <div className="border-t border-zinc-100 p-4">
           <AddManyQuotesForm action={addManyQuotes} />

@@ -185,7 +185,7 @@ function Chip({
       href={href}
       className={cn(
         "inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
-        active ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-white text-zinc-700 hover:border-zinc-300",
+        active ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-200 bg-surface text-zinc-700 hover:border-zinc-300",
         className,
       )}
     >

@@ -135,7 +135,7 @@ export function ExercisePicker({
                     <span
                       className={cn(
                         "flex size-6 shrink-0 items-center justify-center rounded-md border text-xs font-bold",
-                        isSelected ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white",
+                        isSelected ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-surface",
                       )}
                     >
                       {isSelected ? order + 1 : null}

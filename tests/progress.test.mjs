@@ -82,3 +82,16 @@ test("monthSummary: no mês corrente, a média semanal usa só os dias já passa
   const past = monthSummary({ month: "2026-11", workouts, sets: [], previousMonthWorkouts: 0, today: "2026-12-14" });
   assert.equal(past.perWeek, 0); // outro mês: nenhum treino de novembro
 });
+
+test("weekDays: semana de segunda a domingo com hoje e treinos", async () => {
+  const { weekDays } = await import("../src/lib/progress/core.ts");
+  // 10/12/2026 é quinta-feira
+  const w = weekDays(["2026-12-07", "2026-12-09", "2026-12-01"], "2026-12-10");
+  assert.equal(w.length, 7);
+  assert.equal(w[0].date, "2026-12-07");
+  assert.equal(w[6].date, "2026-12-13");
+  assert.deepEqual(w.map((d) => d.done), [true, false, true, false, false, false, false]);
+  assert.equal(w[3].isToday, true);
+  assert.equal(w[4].isFuture, true);
+  assert.equal(w[2].isFuture, false);
+});

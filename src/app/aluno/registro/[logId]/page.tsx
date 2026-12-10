@@ -6,7 +6,7 @@ import { requireStudent } from "@/lib/dal";
 import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads } from "@/lib/student-data";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
-import { ListSkeleton } from "@/components/ui/skeleton";
+import { WorkoutSkeleton } from "@/components/ui/skeleton";
 import { computeGroups } from "@/lib/techniques";
 import { WorkoutLogger, type LoggerExercise } from "./workout-logger";
 
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Treinando" };
 
 export default function WorkoutLogPage({ params }: PageProps<"/aluno/registro/[logId]">) {
   return (
-    <Suspense fallback={<ListSkeleton rows={5} />}>
+    <Suspense fallback={<WorkoutSkeleton />}>
       <WorkoutLogLoader params={params} />
     </Suspense>
   );

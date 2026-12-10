@@ -41,21 +41,21 @@ export function StudentFeedbackCard({
         </div>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
-        <div className="rounded-lg bg-white/70 p-2">
+        <div className="rounded-lg bg-surface/70 p-2">
           <dt className="text-xs text-zinc-500">Término</dt>
           <dd className="font-medium">{endDate ? formatDate(endDate) : "—"}</dd>
         </div>
-        <div className="rounded-lg bg-white/70 p-2">
+        <div className="rounded-lg bg-surface/70 p-2">
           <dt className="text-xs text-zinc-500">Dias restantes</dt>
           <dd className="font-medium">{daysLeft === null ? "—" : daysLeft < 0 ? "Encerrado" : daysLeft}</dd>
         </div>
-        <div className="rounded-lg bg-white/70 p-2">
+        <div className="rounded-lg bg-surface/70 p-2">
           <dt className="text-xs text-zinc-500">Treino</dt>
           <dd>
             <Badge tone={training.tone}>{training.label}</Badge>
           </dd>
         </div>
-        <div className="rounded-lg bg-white/70 p-2">
+        <div className="rounded-lg bg-surface/70 p-2">
           <dt className="text-xs text-zinc-500">Feedback</dt>
           <dd>
             <Badge tone={fb.tone}>{fb.label}</Badge>

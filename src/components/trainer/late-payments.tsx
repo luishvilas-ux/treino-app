@@ -4,6 +4,7 @@ import { Wallet } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { currentMonth, formatMoney, monthLabel, monthStart, paymentStatus, shiftMonth } from "@/lib/billing";
 
 /** Mensalidades atrasadas (mês atual e anterior). */
@@ -29,6 +30,16 @@ export async function LatePayments() {
   });
   if (!late.length) return null;
 
+  // Uma linha por aluno, somando os meses em atraso.
+  const byStudent = new Map<string, { id: string; name: string; months: string[]; total: number }>();
+  for (const l of late) {
+    const cur = byStudent.get(l.id) ?? { id: l.id, name: l.name, months: [], total: 0 };
+    cur.months.push(l.month);
+    cur.total += l.fee;
+    byStudent.set(l.id, cur);
+  }
+  const rows = [...byStudent.values()].sort((a, b) => b.total - a.total);
+
   return (
     <Card className="mt-6 border-red-200">
       <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -41,12 +52,18 @@ export async function LatePayments() {
       </CardHeader>
       <CardContent className="p-0 sm:p-0">
         <ul className="divide-y divide-zinc-100">
-          {late.map((l) => (
-            <li key={`${l.id}-${l.month}`}>
-              <Link href={`/treinador/financeiro?mes=${l.month}`} className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
-                <span className="truncate font-medium">{l.name}</span>
+          {rows.map((r) => (
+            <li key={r.id}>
+              <Link href={`/treinador/financeiro?mes=${r.months[0]}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
+                <Avatar name={r.name} id={r.id} size="sm" />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{r.name}</span>
+                  <span className="block truncate text-sm text-zinc-500">
+                    {r.months.map((m) => monthLabel(m).split(" ")[0]).join(" e ")}
+                  </span>
+                </span>
                 <Badge tone="danger" className="shrink-0">
-                  {formatMoney(l.fee)} · {monthLabel(l.month)}
+                  {formatMoney(r.total)}
                 </Badge>
               </Link>
             </li>

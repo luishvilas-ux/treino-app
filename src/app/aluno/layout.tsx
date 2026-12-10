@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { Bell, Dumbbell, LogOut } from "lucide-react";
-import { signOut } from "@/app/auth/actions";
+import { Bell, Dumbbell } from "lucide-react";
 import { StudentNav, StudentNavStatic } from "@/components/student/nav";
 import { UnreadBadge } from "@/components/notifications/inbox";
 import { OfflineSync } from "@/components/student/offline-sync";
@@ -9,7 +8,7 @@ import { OfflineSync } from "@/components/student/offline-sync";
 export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-20 print:hidden border-b border-zinc-200 bg-white/90 backdrop-blur">
+      <header className="sticky top-0 z-20 print:hidden border-b border-zinc-200 bg-surface/90 backdrop-blur">
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
           <Link href="/aluno" className="flex items-center gap-2.5 font-bold tracking-tight">
             <span className="flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white">
@@ -28,14 +27,6 @@ export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
               <UnreadBadge />
             </Suspense>
           </Link>
-          <form action={signOut}>
-            <button
-              type="submit"
-              className="flex items-center gap-1.5 rounded-lg p-2 text-sm text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900"
-            >
-              <LogOut className="size-5" /> Sair
-            </button>
-          </form>
           </div>
         </div>
       </header>

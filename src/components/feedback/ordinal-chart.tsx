@@ -43,27 +43,27 @@ export function OrdinalChart({
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={`${title} por ciclo`}>
         {levels.map((l, i) => (
           <g key={l}>
-            <line x1={padL} x2={W - padR} y1={y(i)} y2={y(i)} stroke="#f4f4f5" strokeWidth={1} />
-            <text x={padL - 8} y={y(i) + 4} textAnchor="end" fontSize={11} fill="#71717a">
+            <line x1={padL} x2={W - padR} y1={y(i)} y2={y(i)} className="stroke-zinc-100" strokeWidth={1} />
+            <text x={padL - 8} y={y(i) + 4} textAnchor="end" fontSize={11} className="fill-zinc-500">
               {l}
             </text>
           </g>
         ))}
         {segs.map((d, i) => (
-          <path key={i} d={d} fill="none" stroke="#059669" strokeWidth={2} strokeLinejoin="round" />
+          <path key={i} d={d} fill="none" stroke="var(--color-brand-600)" strokeWidth={2} strokeLinejoin="round" />
         ))}
         {points.map((p, i) => (
           <g key={i}>
             {p.index !== null ? (
-              <circle cx={x(i)} cy={y(p.index)} r={5} fill="#059669" stroke="#fff" strokeWidth={2}>
+              <circle cx={x(i)} cy={y(p.index)} r={5} className="fill-brand-600 stroke-surface" strokeWidth={2}>
                 <title>{`${p.label}: ${levels[p.index]}`}</title>
               </circle>
             ) : (
-              <text x={x(i)} y={padT + rowH * (levels.length - 1) / 2 + 4} textAnchor="middle" fontSize={11} fill="#a1a1aa">
+              <text x={x(i)} y={padT + rowH * (levels.length - 1) / 2 + 4} textAnchor="middle" fontSize={11} className="fill-zinc-400">
                 <title>{`${p.label}: sem resposta`}</title>–
               </text>
             )}
-            <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={10} fill="#71717a">
+            <text x={x(i)} y={H - 6} textAnchor="middle" fontSize={10} className="fill-zinc-500">
               {p.label}
             </text>
           </g>

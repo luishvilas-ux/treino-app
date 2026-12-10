@@ -46,7 +46,7 @@ export function SessionExerciseItem({
   return (
     <li
       className={cn(
-        "rounded-lg border bg-white transition-shadow",
+        "rounded-lg border bg-surface transition-shadow",
         editing ? "border-brand-600 shadow-sm ring-2 ring-brand-600/10" : "border-zinc-200",
         group && "border-l-4 border-l-violet-500",
         group && !group.isLast && "-mb-1",
@@ -60,7 +60,7 @@ export function SessionExerciseItem({
         </p>
       )}
       <div className="flex items-start gap-3 p-3">
-        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white tabular-nums">
+        <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-xs font-bold text-white dark:text-zinc-50 tabular-nums">
           {index + 1}
         </span>
 

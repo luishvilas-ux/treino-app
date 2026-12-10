@@ -154,7 +154,7 @@ export function NotificationSettings({
                   }}
                   className={cn(
                     "h-10 min-w-12 rounded-lg border px-2 text-sm font-medium",
-                    on ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-white text-zinc-600",
+                    on ? "border-brand-600 bg-brand-600 text-white" : "border-zinc-300 bg-surface text-zinc-600",
                   )}
                 >
                   {d}

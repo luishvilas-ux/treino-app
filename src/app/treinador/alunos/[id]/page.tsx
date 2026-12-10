@@ -8,6 +8,7 @@ import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Avatar } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { FormMessage } from "@/components/ui/form-message";
@@ -80,7 +81,8 @@ async function StudentDetail({
         backHref="/treinador/alunos"
         backLabel="Alunos"
         title={
-          <span className="flex flex-wrap items-center gap-2">
+          <span className="flex flex-wrap items-center gap-3">
+            <Avatar name={student.full_name || student.email} id={student.id} />
             {student.full_name || student.email}
             {!student.is_active && <Badge>Inativo</Badge>}
           </span>
