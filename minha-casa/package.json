@@ -2,7 +2,7 @@
   "name": "minha-casa",
   "version": "0.2.0",
   "private": true,
-  "description": "MINHA CASA \u2013 Central de Gest\u00e3o Familiar",
+  "description": "MINHA CASA – Central de Gestão Familiar",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,7 +11,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types tests/unit/*.test.ts",
     "test:db": "bash tests/db/run.sh",
-    "test:e2e": "node tests/e2e/smoke.cjs"
+    "test:e2e": "node tests/e2e/smoke.cjs",
+    "db:bundle": "bash scripts/bundle-migrations.sh"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

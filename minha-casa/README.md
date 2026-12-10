@@ -17,8 +17,12 @@ patrimonial, doméstica e das rotinas de uma família.
 ## 1. Criar o banco no Supabase
 
 1. Crie um projeto **novo** em [supabase.com](https://supabase.com) (não reutilize o projeto de outro app).
-2. Em **SQL Editor**, execute, na ordem, os arquivos de [`supabase/migrations`](supabase/migrations)
-   (`0001_core.sql` … `0008_cards_budget.sql`). Ou, com a CLI: `supabase link` + `supabase db push`.
+2. Em **SQL Editor → New query**, cole todo o conteúdo de
+   [`supabase/instalacao_completa.sql`](supabase/instalacao_completa.sql) e clique em **Run**
+   (uma única vez, num projeto novo). Ele reúne as migrações `0001` … `0008` numa transação.
+   Alternativa: rodar os arquivos de [`supabase/migrations`](supabase/migrations) na ordem, ou a
+   CLI (`supabase link` + `supabase db push`). Para gerar o arquivo de novo:
+   `npm run db:bundle`.
 3. **Authentication → URL Configuration**:
    - *Site URL*: endereço do app (ex.: `http://localhost:3000`);
    - *Redirect URLs*: `http://localhost:3000/auth/confirm` e o equivalente do domínio de produção.
