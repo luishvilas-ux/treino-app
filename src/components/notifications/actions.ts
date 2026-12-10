@@ -1,5 +1,6 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getCurrentProfile } from "@/lib/dal";
 import { createClient } from "@/lib/supabase/server";
@@ -69,4 +70,19 @@ export async function sendTestPush(): Promise<ActionState> {
     if (r === "gone") await supabase.from("push_subscriptions").delete().eq("endpoint", s.endpoint);
   }
   return ok ? { success: "Notificação de teste enviada." } : { error: "Não foi possível enviar. Desative e ative de novo." };
+}
+
+/** Marca todos os avisos internos do usuário logado como lidos. */
+export async function markAllNotificationsRead(): Promise<ActionState> {
+  const profile = await getCurrentProfile();
+  if (!profile) return { error: "Sua sessão expirou." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("app_notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", profile.id)
+    .is("read_at", null);
+  if (error) return { error: dbErrorMessage(error) };
+  revalidatePath(profile.role === "trainer" ? "/treinador" : "/aluno", "layout");
+  return { success: "Tudo marcado como lido." };
 }

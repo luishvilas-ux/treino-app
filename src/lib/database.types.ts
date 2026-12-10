@@ -9,6 +9,9 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 
 export type UserRole = "trainer" | "student";
 
+export type FeedbackStatus = "requested" | "draft" | "submitted" | "analyzed" | "used" | "closed";
+export type ReviewStatus = "pending" | "in_progress" | "done";
+
 export type Database = {
   public: {
     Tables: {
@@ -98,6 +101,7 @@ export type Database = {
           is_template: boolean;
           start_date: string | null;
           end_date: string | null;
+          previous_plan_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -111,6 +115,7 @@ export type Database = {
           is_template?: boolean;
           start_date?: string | null;
           end_date?: string | null;
+          previous_plan_id?: string | null;
         };
         Update: {
           name?: string;
@@ -118,6 +123,7 @@ export type Database = {
           is_active?: boolean;
           start_date?: string | null;
           end_date?: string | null;
+          previous_plan_id?: string | null;
         };
         Relationships: [
           {
@@ -525,6 +531,165 @@ export type Database = {
         };
         Relationships: [];
       };
+      trainer_settings: {
+        Row: {
+          trainer_id: string;
+          feedback_enabled: boolean;
+          feedback_lead_days: number;
+          reminder_days: number[];
+          notifications_enabled: boolean;
+          required_questions: string[];
+          updated_at: string;
+        };
+        Insert: {
+          trainer_id: string;
+          feedback_enabled?: boolean;
+          feedback_lead_days?: number;
+          reminder_days?: number[];
+          notifications_enabled?: boolean;
+          required_questions?: string[];
+          updated_at?: string;
+        };
+        Update: {
+          feedback_enabled?: boolean;
+          feedback_lead_days?: number;
+          reminder_days?: number[];
+          notifications_enabled?: boolean;
+          required_questions?: string[];
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      plan_feedbacks: {
+        Row: {
+          id: string;
+          student_id: string;
+          trainer_id: string | null;
+          plan_id: string | null;
+          plan_name: string;
+          plan_end_date: string | null;
+          status: FeedbackStatus;
+          satisfaction: number | null;
+          adherence: string | null;
+          intensity: string | null;
+          progress: string | null;
+          has_pain: boolean | null;
+          pain_level: number | null;
+          answers: Json;
+          requested_at: string | null;
+          requested_by: string | null;
+          submitted_at: string | null;
+          next_plan_id: string | null;
+          used_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          plan_id?: string | null;
+          status?: FeedbackStatus;
+          satisfaction?: number | null;
+          adherence?: string | null;
+          intensity?: string | null;
+          progress?: string | null;
+          has_pain?: boolean | null;
+          pain_level?: number | null;
+          answers?: Json;
+          requested_at?: string | null;
+          requested_by?: string | null;
+          next_plan_id?: string | null;
+          used_at?: string | null;
+        };
+        Update: {
+          status?: FeedbackStatus;
+          satisfaction?: number | null;
+          adherence?: string | null;
+          intensity?: string | null;
+          progress?: string | null;
+          has_pain?: boolean | null;
+          pain_level?: number | null;
+          answers?: Json;
+          requested_at?: string | null;
+          requested_by?: string | null;
+          next_plan_id?: string | null;
+          used_at?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "plan_feedbacks_student_id_fkey";
+            columns: ["student_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "plan_feedbacks_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "workout_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      feedback_reviews: {
+        Row: {
+          feedback_id: string;
+          technical_notes: string | null;
+          cycle_analysis: string | null;
+          recommendations: string | null;
+          status: ReviewStatus;
+          analyzed_at: string | null;
+          analyzed_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          feedback_id: string;
+          technical_notes?: string | null;
+          cycle_analysis?: string | null;
+          recommendations?: string | null;
+          status?: ReviewStatus;
+          analyzed_at?: string | null;
+          analyzed_by?: string | null;
+        };
+        Update: {
+          technical_notes?: string | null;
+          cycle_analysis?: string | null;
+          recommendations?: string | null;
+          status?: ReviewStatus;
+          analyzed_at?: string | null;
+          analyzed_by?: string | null;
+        };
+        Relationships: [];
+      };
+      app_notifications: {
+        Row: {
+          id: string;
+          user_id: string;
+          kind: string;
+          title: string;
+          body: string;
+          url: string | null;
+          dedupe_key: string;
+          read_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          kind: string;
+          title: string;
+          body?: string;
+          url?: string | null;
+          dedupe_key: string;
+          read_at?: string | null;
+        };
+        Update: {
+          read_at?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       last_exercise_loads: {
@@ -565,3 +730,7 @@ export type SetLog = Tables<"set_logs">;
 export type BodyAssessment = Tables<"body_assessments">;
 export type StudentBilling = Tables<"student_billing">;
 export type Payment = Tables<"payments">;
+export type TrainerSettings = Tables<"trainer_settings">;
+export type PlanFeedback = Tables<"plan_feedbacks">;
+export type FeedbackReview = Tables<"feedback_reviews">;
+export type AppNotification = Tables<"app_notifications">;

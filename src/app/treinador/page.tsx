@@ -5,6 +5,8 @@ import { Activity, Bell, CalendarClock, ClipboardList, Dumbbell, Plus, Users } f
 import { requireTrainer } from "@/lib/dal";
 import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
 import { LatePayments } from "@/components/trainer/late-payments";
+import { FeedbackAlerts } from "@/components/feedback/feedback-alerts";
+import { UnreadBadge } from "@/components/notifications/inbox";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -22,8 +24,11 @@ export default function TrainerHomePage() {
         description="Resumo dos seus alunos e treinos."
         actions={
           <>
-            <Link href="/treinador/notificacoes" className={buttonVariants({ variant: "outline" })} aria-label="Notificações">
+            <Link href="/treinador/notificacoes" className={buttonVariants({ variant: "outline", className: "relative" })} aria-label="Notificações">
               <Bell />
+              <Suspense fallback={null}>
+                <UnreadBadge />
+              </Suspense>
             </Link>
             <Link href="/treinador/alunos/novo" className={buttonVariants({ variant: "outline" })}>
               <Plus /> Aluno
@@ -50,6 +55,9 @@ export default function TrainerHomePage() {
       </Suspense>
       <Suspense fallback={null}>
         <LatePayments />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FeedbackAlerts />
       </Suspense>
       <Suspense fallback={null}>
         <PlansToRenew />

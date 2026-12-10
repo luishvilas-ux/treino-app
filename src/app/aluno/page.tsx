@@ -7,7 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { cn, deadlineLabel, formatDate, formatDateTime, hoursAgoIso, planDeadline, plural, relativeDay } from "@/lib/utils";
+import { cn, deadlineLabel, formatDate, formatDateTime, hoursAgoIso, planDeadline, plural, relativeDay, todayBR } from "@/lib/utils";
+import { StudentFeedbackCard } from "@/components/feedback/student-feedback-card";
+import { feedbackAvailability } from "@/lib/feedback/core";
+import { getFeedbackSettings } from "@/lib/feedback/data";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
@@ -63,6 +66,16 @@ async function StudentHome() {
         .in("plan_id", planIds)
         .not("finished_at", "is", null)
     : { data: [] as { plan_id: string | null }[] };
+  // Feedback do ciclo (módulo opcional: se a migração 004 não foi aplicada, nada aparece).
+  const [fbSettings, { data: feedbacks }] = await Promise.all([
+    getFeedbackSettings(supabase, profile.trainer_id),
+    planIds.length
+      ? supabase.from("plan_feedbacks").select("plan_id, status").in("plan_id", planIds)
+      : Promise.resolve({ data: [] as { plan_id: string | null; status: string }[] }),
+  ]);
+  const feedbackByPlan = new Map((feedbacks ?? []).map((f) => [f.plan_id, f.status]));
+  const today = todayBR();
+
   const doneByPlan = new Map<string, number>();
   for (const l of planLogs ?? []) if (l.plan_id) doneByPlan.set(l.plan_id, (doneByPlan.get(l.plan_id) ?? 0) + 1);
 
@@ -112,10 +125,25 @@ async function StudentHome() {
 
           const doneCount = doneByPlan.get(plan.id) ?? 0;
           const deadline = planDeadline(plan.end_date);
+          const fbStatus = feedbackByPlan.get(plan.id) ?? null;
+          const fbAvail = fbSettings
+            ? feedbackAvailability({
+                endDate: plan.end_date,
+                today,
+                leadDays: fbSettings.feedback_lead_days,
+                enabled: fbSettings.feedback_enabled,
+                status: fbStatus,
+              })
+            : null;
+          const showFeedback =
+            !!fbAvail && fbStatus !== "used" && fbStatus !== "closed" && (fbAvail.open || fbStatus !== null);
 
           return (
             <section key={plan.id} className="flex flex-col gap-3">
-              {deadline && deadline.status !== "ok" && (
+              {showFeedback && (
+                <StudentFeedbackCard planId={plan.id} endDate={plan.end_date} daysLeft={fbAvail.daysLeft} status={fbStatus} />
+              )}
+              {!showFeedback && deadline && deadline.status !== "ok" && (
                 <div
                   className={cn(
                     "flex gap-3 rounded-xl border p-3 text-sm",

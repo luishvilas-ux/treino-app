@@ -9,6 +9,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { createPlan } from "../actions";
 import { PlanForm } from "../plan-form";
+import { NextCyclePanel } from "@/components/feedback/next-cycle-panel";
 
 export const metadata: Metadata = { title: "Nova ficha" };
 
@@ -49,7 +50,11 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
     );
   }
 
+  const knownStudent = students.some((s) => s.id === aluno) ? aluno : undefined;
+
   return (
+    <div className="flex flex-col gap-4">
+    {knownStudent && <NextCyclePanel db={supabase} studentId={knownStudent} />}
     <Card>
       <CardContent>
         <Link
@@ -87,5 +92,6 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
         />
       </CardContent>
     </Card>
+    </div>
   );
 }

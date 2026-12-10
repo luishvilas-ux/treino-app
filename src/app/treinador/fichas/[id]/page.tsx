@@ -12,6 +12,11 @@ import { deadlineLabel, formatDate, planDeadline, plural } from "@/lib/utils";
 import { PlanBuilder } from "./plan-builder";
 import { PlanToolbar } from "./plan-toolbar";
 import type { BuilderSession } from "./types";
+import { NextCyclePanel } from "@/components/feedback/next-cycle-panel";
+import { ActionForm } from "@/components/ui/action-form";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { requestFeedback } from "@/app/treinador/feedbacks/actions";
+import { MessageSquareHeart } from "lucide-react";
 
 export const metadata: Metadata = { title: "Montar ficha" };
 
@@ -142,6 +147,16 @@ async function PlanLoader({
               <span className="whitespace-pre-line">{student.notes}</span>
             </p>
           </div>
+        )}
+
+        {student && !plan.is_template && <NextCyclePanel db={supabase} studentId={student.id} currentPlanId={plan.id} />}
+
+        {student && !plan.is_template && plan.is_active && (
+          <ActionForm action={requestFeedback.bind(null, plan.id)} className="flex flex-wrap items-center gap-2 print:hidden">
+            <SubmitButton size="sm" variant="ghost">
+              <MessageSquareHeart /> Solicitar feedback deste ciclo ao aluno
+            </SubmitButton>
+          </ActionForm>
         )}
 
         {plan.description && <p className="text-sm whitespace-pre-line text-zinc-600">{plan.description}</p>}

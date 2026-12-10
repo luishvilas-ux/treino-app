@@ -1,0 +1,22 @@
+#!/bin/bash
+# Recria o banco de teste local e roda todas as migrações + testes de permissão.
+# Requer um PostgreSQL LOCAL de teste (nunca o banco de produção). Ex.: PGHOST=/tmp PGPORT=55432.
+DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$DIR/../.."
+Q="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-55432} -U ${PGUSER:-postgres}"
+$Q -q -c "drop database if exists treino" -c "create database treino" >/dev/null
+for f in "$DIR"/supabase-stub.sql "$ROOT"/supabase/schema.sql "$ROOT"/supabase/migrations/002_tecnicas.sql "$ROOT"/supabase/migrations/003_melhorias.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/004_feedback.sql; do
+  $Q -d treino -v ON_ERROR_STOP=1 -q -f $f >/dev/null 2>/tmp/treino-err.log || { echo "ERRO em $f"; cat /tmp/treino-err.log; exit 1; }
+done
+echo "migrações OK (004 aplicada 2x: idempotente)"
+$Q -d treino -q -f "$DIR"/feedback-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste"; cat /tmp/treino-err.log; exit 1; }
+$Q -d treino -A -t -F ' | ' -c "select case when ok then 'OK   ' else 'FALHA' end, test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
+
+# Reversão: desfaz 004, confere que dados antigos ficaram, e aplica de novo.
+$Q -d treino -q -c "select count(*) as fichas_antes from workout_plans" -A -t > /tmp/treino-before.txt
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/004_feedback_down.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO na reversão"; cat /tmp/treino-err.log; exit 1; }
+LEFT=$($Q -d treino -A -t -c "select count(*) from information_schema.tables where table_schema='public' and table_name in ('plan_feedbacks','feedback_reviews','app_notifications','trainer_settings')")
+COL=$($Q -d treino -A -t -c "select count(*) from information_schema.columns where table_name='workout_plans' and column_name='previous_plan_id'")
+AFTER=$($Q -d treino -A -t -c "select count(*) from workout_plans")
+echo "reversão: tabelas restantes=$LEFT coluna previous_plan_id=$COL fichas antes=$(cat /tmp/treino-before.txt) depois=$AFTER"
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/004_feedback.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar"; cat /tmp/treino-err.log; exit 1; }
+echo "004 reaplicada após reversão: OK"

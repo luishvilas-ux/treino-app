@@ -3,6 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { sendPush, type PushPayload, type StoredSubscription } from "@/lib/push";
 import { currentMonth, monthStart, paymentStatus, shiftMonth } from "@/lib/billing";
 import { planDeadline, plural, toBRDate, todayBR } from "@/lib/utils";
+import { runFeedbackNotices } from "@/lib/feedback/cron";
 
 /**
  * Lembretes diários (chamado pela Vercel Cron uma vez por dia, ~9h de Brasília).
@@ -27,8 +28,11 @@ export async function GET(request: NextRequest) {
   const today = todayBR();
   const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
 
+  // Feedback do ciclo: avisos dentro do app (+ push genérico), mesmo para quem não ativou push.
+  const feedback = await runFeedbackNotices(db, today);
+
   const { data: subs } = await db.from("push_subscriptions").select("user_id, endpoint, p256dh, auth");
-  if (!subs?.length) return Response.json({ sent: 0 });
+  if (!subs?.length) return Response.json({ sent: 0, feedback: feedback.created });
 
   const userIds = [...new Set(subs.map((s) => s.user_id))];
   const { data: users } = await db.from("profiles").select("id, role, is_active, full_name").in("id", userIds).eq("is_active", true);
@@ -66,7 +70,8 @@ export async function GET(request: NextRequest) {
       // Ficha perto de vencer
       for (const plan of myPlans) {
         const d = planDeadline(plan.end_date);
-        if (d && PLAN_WARN_DAYS.has(d.days)) {
+        // Se hoje já saiu aviso de feedback desta ficha, não manda outro sobre o fim dela.
+        if (d && PLAN_WARN_DAYS.has(d.days) && !feedback.handled.has(plan.id)) {
           outbox.push({
             userId: st.id,
             kind: `plan_end:${plan.id}`,
@@ -179,5 +184,5 @@ export async function GET(request: NextRequest) {
   // Limpeza do registro antigo.
   await db.from("notification_log").delete().lt("sent_on", shiftMonth(today.slice(0, 7), -2) + "-01");
 
-  return Response.json({ sent, queued: outbox.length });
+  return Response.json({ sent, queued: outbox.length, feedback: feedback.created });
 }

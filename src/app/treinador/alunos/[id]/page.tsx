@@ -3,7 +3,7 @@ import { TrainingCalendar } from "@/components/workout/training-calendar";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ClipboardList, Mail, Pencil, Phone, Plus, Sparkles, Ruler, TrendingUp, Cake, Target } from "lucide-react";
+import { AlertTriangle, ClipboardList, Mail, MessageSquareHeart, Pencil, Phone, Plus, Sparkles, Ruler, TrendingUp, Cake, Target } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -178,6 +178,9 @@ async function StudentDetail({
                 </Link>
                 <Link href={`/treinador/alunos/${id}/cargas`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                   <TrendingUp /> Evolução de cargas
+                </Link>
+                <Link href={`/treinador/alunos/${id}/feedback`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <MessageSquareHeart /> Feedback e evolução
                 </Link>
               </div>
             </CardHeader>
