@@ -35,11 +35,13 @@ export async function notify(db: Admin, n: InAppNotice): Promise<boolean> {
         { onConflict: "user_id,dedupe_key", ignoreDuplicates: true },
       )
       .select("id");
-    if (error) {
+    // Sem a caixa de avisos (migração 004 não aplicada): ainda manda o push, se houver.
+    const noInbox = !!error && ["PGRST205", "42P01"].includes(error.code ?? "");
+    if (error && !noInbox) {
       console.error("[notify] falha ao gravar aviso:", error.code);
       return false;
     }
-    if (!data?.length) return false; // já existia: não repete
+    if (!noInbox && !data?.length) return false; // já existia: não repete
 
     if (n.push) {
       const { data: prefs } = await db.from("notification_prefs").select("enabled").eq("user_id", n.userId).maybeSingle();

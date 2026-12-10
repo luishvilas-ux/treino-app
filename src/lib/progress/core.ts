@@ -197,3 +197,80 @@ export function monthSummary(opts: {
   };
 }
 export type MonthSummary = ReturnType<typeof monthSummary>;
+
+// ---------------------------------------------------------------------------
+// Painel do mês do professor (todos os alunos juntos)
+// ---------------------------------------------------------------------------
+
+export type StudioStudent = { id: string; name: string; active: boolean; createdAt: string };
+export type StudioWorkout = { studentId: string; date: string; effort: number | null };
+
+/** Semanas (segunda a domingo) que tocam o mês, recortadas aos dias do mês. */
+export function monthWeeks(month: string) {
+  const { start, end } = monthRange(month);
+  const weeks: { start: string; end: string }[] = [];
+  for (let t = utc(weekStart(start)); t <= utc(end); t += 7 * DAY) {
+    const s = iso(Math.max(t, utc(start)));
+    const e = iso(Math.min(t + 6 * DAY, utc(end)));
+    weeks.push({ start: s, end: e });
+  }
+  return weeks;
+}
+
+export function studioMonth(opts: {
+  month: string;
+  today: string;
+  students: StudioStudent[];
+  /** Treinos concluídos (de qualquer época: o mês e o "último treino" saem daqui). */
+  workouts: StudioWorkout[];
+}) {
+  const { start, end } = monthRange(opts.month);
+  const prev = monthRange(
+    new Date(Date.UTC(Number(opts.month.slice(0, 4)), Number(opts.month.slice(5, 7)) - 2, 1)).toISOString().slice(0, 7),
+  );
+  const inMonth = opts.workouts.filter((w) => w.date >= start && w.date <= end);
+  const prevCount = opts.workouts.filter((w) => w.date >= prev.start && w.date <= prev.end).length;
+  const active = opts.students.filter((s) => s.active);
+
+  const byStudent = new Map<string, number>();
+  for (const w of inMonth) byStudent.set(w.studentId, (byStudent.get(w.studentId) ?? 0) + 1);
+  const lastDate = new Map<string, string>();
+  for (const w of opts.workouts) {
+    if (w.date > end) continue;
+    if (!lastDate.has(w.studentId) || w.date > lastDate.get(w.studentId)!) lastDate.set(w.studentId, w.date);
+  }
+
+  const efforts = inMonth.map((w) => w.effort).filter((n): n is number => n != null);
+  const nameOf = new Map(opts.students.map((s) => [s.id, s.name]));
+  const ranking = [...byStudent.entries()]
+    .map(([id, count]) => ({ id, name: nameOf.get(id) ?? "Aluno", count }))
+    .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+    .slice(0, 5);
+
+  // Ativos que não treinaram no mês (cadastrados antes do fim do mês), quem sumiu há mais tempo primeiro.
+  const missing = active
+    .filter((s) => !byStudent.has(s.id) && s.createdAt.slice(0, 10) <= end)
+    .map((s) => ({ id: s.id, name: s.name, lastDate: lastDate.get(s.id) ?? null }))
+    .sort((a, b) => (a.lastDate ?? "").localeCompare(b.lastDate ?? "") || a.name.localeCompare(b.name));
+
+  const weeks = monthWeeks(opts.month).map((w) => ({
+    ...w,
+    count: inMonth.filter((x) => x.date >= w.start && x.date <= w.end).length,
+    future: w.start > opts.today,
+  }));
+
+  const trained = byStudent.size;
+  return {
+    workouts: inMonth.length,
+    previousMonthWorkouts: prevCount,
+    activeStudents: active.length,
+    studentsWhoTrained: trained,
+    avgPerStudent: trained ? Math.round((inMonth.length / trained) * 10) / 10 : 0,
+    avgEffort: efforts.length ? Math.round((efforts.reduce((a, b) => a + b, 0) / efforts.length) * 10) / 10 : null,
+    newStudents: opts.students.filter((s) => s.createdAt.slice(0, 10) >= start && s.createdAt.slice(0, 10) <= end).length,
+    ranking,
+    missing,
+    weeks,
+  };
+}
+export type StudioMonth = ReturnType<typeof studioMonth>;

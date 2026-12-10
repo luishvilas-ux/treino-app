@@ -690,6 +690,30 @@ export type Database = {
         };
         Relationships: [];
       };
+      workout_reactions: {
+        Row: {
+          workout_log_id: string;
+          student_id: string;
+          trainer_id: string;
+          emoji: string | null;
+          message: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          workout_log_id: string;
+          trainer_id: string;
+          /** Preenchido pelo gatilho a partir do treino. */
+          student_id?: string;
+          emoji?: string | null;
+          message?: string | null;
+        };
+        Update: {
+          emoji?: string | null;
+          message?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       last_exercise_loads: {

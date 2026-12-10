@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { daysAgoIso, formatDateTime, formatDuration } from "@/lib/utils";
 import { TrainingCalendar } from "@/components/workout/training-calendar";
+import { getReactionsFor } from "@/lib/reactions";
 
 export const metadata: Metadata = { title: "Histórico" };
 
@@ -42,6 +43,8 @@ async function HistoryList() {
     .gte("finished_at", daysAgoIso(400))
     .limit(2000);
 
+  const reactions = await getReactionsFor(supabase, (logs ?? []).map((l) => l.id));
+
   if (!logs?.length) {
     return (
       <EmptyState
@@ -74,6 +77,11 @@ async function HistoryList() {
                   séries
                 </p>
               </div>
+              {reactions.has(log.id) && (
+                <span className="text-lg" title="Recado do treinador" aria-label="Tem recado do treinador">
+                  {reactions.get(log.id)!.emoji ?? "💬"}
+                </span>
+              )}
               {log.perceived_effort && (
                 <Badge>Esforço {log.perceived_effort}</Badge>
               )}

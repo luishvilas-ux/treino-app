@@ -12,6 +12,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { bmi } from "@/lib/body-fat";
 import { formatDate } from "@/lib/utils";
 import { deleteAssessment } from "./actions";
+import { EvolutionChart, type Metric } from "./evolution-chart";
+import { BeforeAfter, type PhotoEntry } from "./before-after";
 import { CIRCUMFERENCE_FIELDS, PHOTO_BUCKET, PHOTO_FIELDS, SKINFOLD_FIELDS, type PhotoFieldName } from "./fields";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
@@ -55,44 +57,27 @@ function Diff({ now, before, lowerIsBetter }: { now: number | null; before: numb
   );
 }
 
-/** Linha simples (uma série). */
-function MiniChart({ label, unit, points }: { label: string; unit: string; points: { date: string; value: number }[] }) {
-  if (points.length < 2) return null;
-  const W = 320;
-  const H = 90;
-  const pad = 10;
-  const vals = points.map((p) => p.value);
-  const min = Math.min(...vals);
-  const max = Math.max(...vals);
-  const span = max - min || 1;
-  const x = (i: number) => pad + (i * (W - 2 * pad)) / (points.length - 1);
-  const y = (v: number) => pad + (1 - (v - min) / span) * (H - 2 * pad);
-  const d = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(" ");
-  return (
-    <div>
-      <p className="flex items-baseline justify-between text-sm font-medium">
-        {label}
-        <span className="text-xs font-normal text-zinc-500">
-          {fmt(min, unit)} – {fmt(max, unit)}
-        </span>
-      </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="mt-1 h-24 w-full" role="img" aria-label={`Evolução de ${label}`}>
-        <path d={d} fill="none" stroke="var(--color-brand-600)" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-        {points.map((p, i) => (
-          <circle key={i} cx={x(i)} cy={y(p.value)} r={4} fill="white" stroke="var(--color-brand-600)" strokeWidth={2}>
-            <title>{`${formatDate(p.date)}: ${fmt(p.value, unit)}`}</title>
-          </circle>
-        ))}
-      </svg>
-    </div>
-  );
-}
+type NumKey = "weight_kg" | "body_fat_pct" | "waist_cm" | "abdomen_cm" | "hip_cm" | "arm_cm" | "thigh_cm" | "chest_cm";
 
-function series(list: AssessmentWithPhotos[], key: "weight_kg" | "body_fat_pct" | "waist_cm") {
-  return [...list]
-    .reverse()
-    .filter((a) => a[key] !== null)
-    .map((a) => ({ date: a.measured_on, value: Number(a[key]) }));
+/** Séries para o gráfico de evolução (mais antiga primeiro). */
+function metricsOf(list: AssessmentWithPhotos[]): Metric[] {
+  const asc = [...list].reverse();
+  const pick = (key: NumKey) =>
+    asc.filter((a) => a[key] !== null).map((a) => ({ date: a.measured_on, value: Number(a[key]) }));
+  const lean = asc
+    .filter((a) => a.weight_kg !== null && a.body_fat_pct !== null)
+    .map((a) => ({ date: a.measured_on, value: Math.round(Number(a.weight_kg) * (1 - Number(a.body_fat_pct) / 100) * 10) / 10 }));
+  return [
+    { key: "weight", label: "Peso", unit: "kg", lowerIsBetter: true, points: pick("weight_kg") },
+    { key: "fat", label: "% gordura", unit: "%", lowerIsBetter: true, points: pick("body_fat_pct") },
+    { key: "lean", label: "Massa magra", unit: "kg", lowerIsBetter: false, points: lean },
+    { key: "waist", label: "Cintura", unit: "cm", lowerIsBetter: true, points: pick("waist_cm") },
+    { key: "abdomen", label: "Abdômen", unit: "cm", lowerIsBetter: true, points: pick("abdomen_cm") },
+    { key: "hip", label: "Quadril", unit: "cm", lowerIsBetter: true, points: pick("hip_cm") },
+    { key: "chest", label: "Peitoral", unit: "cm", lowerIsBetter: false, points: pick("chest_cm") },
+    { key: "arm", label: "Braço", unit: "cm", lowerIsBetter: false, points: pick("arm_cm") },
+    { key: "thigh", label: "Coxa", unit: "cm", lowerIsBetter: false, points: pick("thigh_cm") },
+  ];
 }
 
 export function AssessmentView({
@@ -121,8 +106,11 @@ export function AssessmentView({
 
   const latest = list[0];
   const first = list[list.length - 1];
-  const withFront = list.filter((a) => a.photos.photo_front);
-  const compare = withFront.length >= 2 ? [withFront[withFront.length - 1], withFront[0]] : null;
+  const metrics = metricsOf(list);
+  const photoEntries: PhotoEntry[] = [...list]
+    .reverse()
+    .filter((a) => Object.keys(a.photos).length > 0)
+    .map((a) => ({ id: a.id, date: a.measured_on, weight: a.weight_kg === null ? null : Number(a.weight_kg), photos: a.photos }));
 
   const summary = [
     { label: "Peso", key: "weight_kg", unit: "kg", lower: true },
@@ -154,28 +142,17 @@ export function AssessmentView({
         )}
       </Card>
 
-      {list.length > 1 && (
-        <Card className="grid gap-4 p-4 sm:grid-cols-3">
-          <MiniChart label="Peso" unit="kg" points={series(list, "weight_kg")} />
-          <MiniChart label="% de gordura" unit="%" points={series(list, "body_fat_pct")} />
-          <MiniChart label="Cintura" unit="cm" points={series(list, "waist_cm")} />
+      {metrics.some((m) => m.points.length >= 2) && (
+        <Card className="p-4">
+          <p className="mb-2 text-sm font-semibold">Evolução</p>
+          <EvolutionChart metrics={metrics} />
         </Card>
       )}
 
-      {compare && (
+      {photoEntries.filter((e) => Object.keys(e.photos).length).length >= 2 && (
         <Card className="p-4">
           <p className="mb-2 text-sm font-semibold">Antes e depois</p>
-          <div className="grid grid-cols-2 gap-3">
-            {compare.map((a) => (
-              <figure key={a.id}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={a.photos.photo_front} alt={`Frente em ${formatDate(a.measured_on)}`} className="aspect-[3/4] w-full rounded-lg object-cover" />
-                <figcaption className="mt-1 text-center text-xs text-zinc-500">
-                  {formatDate(a.measured_on)} · {fmt(a.weight_kg, "kg")}
-                </figcaption>
-              </figure>
-            ))}
-          </div>
+          <BeforeAfter entries={photoEntries} />
         </Card>
       )}
 

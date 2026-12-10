@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowLeft, Bell, Check, CloudOff, Flag, Minus, Plus, SkipForward, Timer, Trash2, Trophy, Loader2, X } from "lucide-react";
 import { saveSet, finishWorkout, discardWorkout } from "@/app/aluno/actions";
@@ -20,6 +20,8 @@ import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout
 import type { GroupInfo } from "@/lib/techniques";
 import type { LoadSuggestion } from "@/lib/student-data";
 import { LoadSuggestionNote } from "@/components/workout/load-suggestion";
+import { GuidedRoutineCard } from "@/components/workout/guided-routine";
+import { sessionFocus, stretchFor, warmupFor } from "@/lib/workout/routines";
 import { enqueue, flushQueue, queuedKeys } from "@/lib/offline-queue";
 
 export type LoggerExercise = {
@@ -256,6 +258,10 @@ export function WorkoutLogger({
     Object.fromEntries(exercises.map((ex) => [ex.id, initialSets(ex)])),
   );
   const [rest, setRest] = useState<Rest | null>(null);
+  const [warmup, stretch] = useMemo(() => {
+    const focus = sessionFocus(exercises.map((e) => e.muscleGroup));
+    return [warmupFor(focus), stretchFor(focus)];
+  }, [exercises]);
   const [finishOpen, setFinishOpen] = useState(false);
   const [, startTransition] = useTransition();
   const now = useNow();
@@ -380,6 +386,14 @@ export function WorkoutLogger({
     });
   }
 
+  /** "Usar 42 kg": preenche a carga nas séries ainda não feitas deste exercício. */
+  function applyLoad(ex: LoggerExercise, load: number) {
+    setSets((prev) => ({
+      ...prev,
+      [ex.id]: prev[ex.id].map((s) => (s.completed ? s : { ...s, load: toText(load) })),
+    }));
+  }
+
   function toggleSet(ex: LoggerExercise, index: number) {
     const current = sets[ex.id][index];
     const completing = !current.completed;
@@ -463,6 +477,7 @@ export function WorkoutLogger({
       </div>
 
       <RestNotificationHint />
+      {doneCount === 0 && <GuidedRoutineCard routine={warmup} />}
 
       {exercises.map((ex, exIndex) => {
         const list = sets[ex.id];
@@ -492,7 +507,7 @@ export function WorkoutLogger({
                     {ex.lastLoad.reps ? ` × ${ex.lastLoad.reps}` : ""}
                   </p>
                 )}
-                <LoadSuggestionNote suggestion={ex.suggestion} className="mt-2" />
+                <LoadSuggestionNote suggestion={ex.suggestion} className="mt-2" onApply={(load) => applyLoad(ex, load)} />
                 <TechniqueHint technique={ex.technique} group={ex.group} className="mt-2" />
                 {ex.notes && <p className="mt-1 text-sm text-zinc-600">{ex.notes}</p>}
               </div>
@@ -578,6 +593,7 @@ export function WorkoutLogger({
       })}
 
       <div className="space-y-3 pt-2">
+        <GuidedRoutineCard routine={stretch} />
         <Button size="lg" className="w-full" onClick={() => setFinishOpen(true)}>
           <Flag /> Finalizar treino
         </Button>

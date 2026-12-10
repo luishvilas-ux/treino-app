@@ -4,6 +4,8 @@ import type { Metadata } from "next";
 import { ChevronLeft, PartyPopper } from "lucide-react";
 import { requireStudent } from "@/lib/dal";
 import { getLogDetail, LogDetail } from "@/components/workout/log-detail";
+import { ReactionCard } from "@/components/workout/reaction";
+import { getReaction } from "@/lib/reactions";
 import { ListSkeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Treino realizado" };
@@ -30,7 +32,7 @@ async function StudentLog({
 }) {
   const [{ logId }, query] = await Promise.all([params, searchParams]);
   const { supabase } = await requireStudent();
-  const data = await getLogDetail(supabase, logId);
+  const [data, reaction] = await Promise.all([getLogDetail(supabase, logId), getReaction(supabase, logId)]);
 
   return (
     <>
@@ -43,6 +45,7 @@ async function StudentLog({
           </div>
         </div>
       )}
+      {reaction && reaction !== "unavailable" && <ReactionCard emoji={reaction.emoji} message={reaction.message} />}
       <LogDetail data={data} />
     </>
   );
