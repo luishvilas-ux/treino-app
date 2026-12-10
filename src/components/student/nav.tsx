@@ -16,10 +16,14 @@ const ITEMS = [
 // Páginas que abrem pelo Perfil continuam com "Perfil" destacado.
 const PROFILE_PAGES = ["/aluno/perfil", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
 
-function NavList({ pathname }: { pathname: string | null }) {
+// Treinador em "Meus treinos": sem "Corpo" (avaliações são do aluno).
+const TRAINER_ITEMS = ITEMS.filter((i) => i.href !== "/aluno/avaliacao");
+
+function NavList({ pathname, trainerMode = false }: { pathname: string | null; trainerMode?: boolean }) {
+  const items = trainerMode ? TRAINER_ITEMS : ITEMS;
   return (
-    <ul className="mx-auto grid max-w-lg grid-cols-5">
-      {ITEMS.map((item) => {
+    <ul className={cn("mx-auto grid max-w-lg", trainerMode ? "grid-cols-4" : "grid-cols-5")}>
+      {items.map((item) => {
         const active =
           pathname !== null &&
           ("exact" in item && item.exact
@@ -49,7 +53,7 @@ function NavList({ pathname }: { pathname: string | null }) {
 }
 
 /** Barra inferior do aluno. Some durante o registro do treino (que tem a própria barra). */
-export function StudentNav() {
+export function StudentNav({ trainerMode = false }: { trainerMode?: boolean }) {
   const pathname = usePathname();
   if (pathname?.startsWith("/aluno/registro/")) return null;
   return (
@@ -57,7 +61,7 @@ export function StudentNav() {
       className="fixed inset-x-0 bottom-0 z-30 print:hidden border-t border-zinc-200 bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       aria-label="Menu principal"
     >
-      <NavList pathname={pathname} />
+      <NavList pathname={pathname} trainerMode={trainerMode} />
     </nav>
   );
 }

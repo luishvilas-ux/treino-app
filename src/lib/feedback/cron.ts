@@ -38,6 +38,7 @@ export async function runFeedbackNotices(db: SupabaseClient<Database>, today: st
 
   for (const plan of plans) {
     if (!plan.student_id || !plan.student?.is_active) continue;
+    if (plan.student_id === plan.trainer_id) continue; // ficha pessoal do treinador
     const settings = settingsBy.get(plan.trainer_id) ?? resolveSettings(null);
     const fb = fbBy.get(plan.id);
     const notices = dueNotices({ planId: plan.id, endDate: plan.end_date, today, settings, feedbackStatus: fb?.status });

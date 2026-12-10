@@ -116,7 +116,7 @@ function DuplicateForm({ plan, students, defaultTarget }: { plan: PlanData; stud
         <Select
           id="target_student_id"
           name="target_student_id"
-          defaultValue={fieldValue(state, "target_student_id", students.some((s) => s.id === defaultTarget) ? defaultTarget : "")}
+          defaultValue={fieldValue(state, "target_student_id", defaultTarget === "eu" || students.some((s) => s.id === defaultTarget) ? defaultTarget : "")}
         >
           <option value="" disabled>
             Selecione o aluno
@@ -128,6 +128,7 @@ function DuplicateForm({ plan, students, defaultTarget }: { plan: PlanData; stud
               {!s.is_active ? " (inativo)" : ""}
             </option>
           ))}
+          <option value="eu">Eu (meus treinos)</option>
           <option value="modelo">Salvar como ficha modelo (sem aluno)</option>
         </Select>
       </Field>

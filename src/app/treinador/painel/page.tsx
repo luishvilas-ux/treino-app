@@ -39,7 +39,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 async function Content({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
   const today = todayBR();
   const current = today.slice(0, 7);
   const month = parseMonth((await searchParams).mes, current);
@@ -52,6 +52,7 @@ async function Content({ searchParams }: { searchParams: Promise<Record<string, 
     supabase
       .from("workout_logs")
       .select("student_id, finished_at, perceived_effort")
+      .neq("student_id", profile.id) // treinos pessoais do treinador não entram
       .not("finished_at", "is", null)
       .gte("finished_at", `${since}T00:00:00-03:00`)
       .lte("finished_at", `${end}T23:59:59-03:00`)

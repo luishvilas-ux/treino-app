@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { CheckCheck, History, Play } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
-import { getLastLoads, getLoadSuggestions, getSessionWithExercises } from "@/lib/student-data";
+import { requireAthlete } from "@/lib/dal";
+import { getLastLoads, getLoadSuggestions, getSessionWithExercises, ownedSession } from "@/lib/student-data";
 import { LoadSuggestionNote } from "@/components/workout/load-suggestion";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card } from "@/components/ui/card";
@@ -29,9 +29,9 @@ export default function SessionPreviewPage({ params }: PageProps<"/aluno/treino/
 
 async function SessionPreview({ params }: { params: Promise<{ sessionId: string }> }) {
   const { sessionId } = await params;
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const session = await getSessionWithExercises(supabase, sessionId);
-  if (!session) notFound();
+  if (!ownedSession(session, profile.id)) notFound();
 
   const [lastLoads, suggestions] = await Promise.all([
     getLastLoads(

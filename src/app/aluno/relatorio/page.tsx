@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { getMonthlyReport } from "@/lib/progress/data";
 import { MonthlyReportView, parseMonth } from "@/components/progress/monthly-report";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,7 +23,7 @@ export default function StudentReportPage({ searchParams }: PageProps<"/aluno/re
 }
 
 async function Report({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const currentMonth = todayBR().slice(0, 7);
   const month = parseMonth((await searchParams).mes, currentMonth);
   const report = await getMonthlyReport(supabase, profile.id, month);

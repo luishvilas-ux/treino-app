@@ -1,8 +1,9 @@
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronLeft, PartyPopper } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { getLogDetail, LogDetail } from "@/components/workout/log-detail";
 import { ReactionCard } from "@/components/workout/reaction";
 import { getReaction } from "@/lib/reactions";
@@ -32,13 +33,15 @@ async function StudentLog({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ logId }, query] = await Promise.all([params, searchParams]);
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase, isTrainer, trainerId } = await requireAthlete();
   const justFinished = query.concluido === "1";
   const [data, reaction, quote] = await Promise.all([
     getLogDetail(supabase, logId),
     getReaction(supabase, logId),
-    justFinished ? getFinishQuote(supabase, profile.trainer_id, logId) : Promise.resolve(null),
+    justFinished ? getFinishQuote(supabase, trainerId, logId, { self: isTrainer }) : Promise.resolve(null),
   ]);
+  // Em "Meus treinos", o treinador vê aqui só os próprios treinos (os dos alunos ficam no painel).
+  if (data.log.student_id !== profile.id) notFound();
 
   return (
     <>
@@ -48,13 +51,15 @@ async function StudentLog({
             <PartyPopper className="size-8 shrink-0" />
             <div>
               <p className="font-semibold">Treino concluído! Mandou bem 💪</p>
-              <p className="text-sm text-brand-50">Seu treinador já pode ver o que você registrou.</p>
+              <p className="text-sm text-white/85">
+                {isTrainer ? "Registrado nos seus treinos." : "Seu treinador já pode ver o que você registrou."}
+              </p>
             </div>
           </div>
           {quote && (
             <figure className="rounded-xl bg-white/10 p-3">
               <blockquote className="text-lg leading-snug font-medium">“{quote.text}”</blockquote>
-              <figcaption className="mt-1 text-sm text-brand-50">— {quote.signature}</figcaption>
+              {quote.signature && <figcaption className="mt-1 text-sm text-white/85">— {quote.signature}</figcaption>}
             </figure>
           )}
         </div>

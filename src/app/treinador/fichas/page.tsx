@@ -44,7 +44,7 @@ export default function PlansPage({ searchParams }: PageProps<"/treinador/fichas
 
 async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
   const { aluno = "", status = "ativas" } = await searchParams;
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
 
   let query = supabase
     .from("workout_plans")
@@ -130,7 +130,7 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
                         })()}
                       </div>
                       <p className="truncate text-sm text-zinc-500">
-                        {p.student?.full_name ?? "Ficha modelo"} · {plural(p.sessions.length, "sessão", "sessões")} ·{" "}
+                        {p.student?.id === profile.id ? "Eu (meus treinos)" : (p.student?.full_name ?? "Ficha modelo")} · {plural(p.sessions.length, "sessão", "sessões")} ·{" "}
                         {plural(totalExercises, "exercício", "exercícios")}
                         {p.end_date && ` · até ${formatDate(p.end_date)}`}
                       </p>

@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { getLoadHistory, LoadHistory } from "@/components/workout/load-history";
 import { ListSkeleton } from "@/components/ui/skeleton";
 
@@ -21,7 +21,7 @@ export default function StudentLoadsPage() {
 }
 
 async function Loads() {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const data = await getLoadHistory(supabase, profile.id);
   return <LoadHistory data={data} emptyText="Quando você registrar cargas nos treinos, a evolução de cada exercício aparece aqui." />;
 }

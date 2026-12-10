@@ -44,3 +44,16 @@ export async function requireStudent() {
   const supabase = await createClient();
   return { profile, supabase };
 }
+
+/**
+ * Quem treina pelo app: o aluno, ou o treinador em "Meus treinos" (migração 007).
+ * `trainerId` = de quem vêm as frases e configurações (o próprio treinador, no caso dele).
+ */
+export async function requireAthlete() {
+  const profile = await getCurrentProfile();
+  if (!profile) redirect("/login");
+  if (profile.role === "trainer" && !profile.is_active) redirect("/login?erro=inativo");
+  const supabase = await createClient();
+  const isTrainer = profile.role === "trainer";
+  return { profile, supabase, isTrainer, trainerId: isTrainer ? profile.id : profile.trainer_id };
+}

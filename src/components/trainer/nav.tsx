@@ -10,6 +10,7 @@ import {
   Dumbbell,
   LayoutDashboard,
   Menu,
+  PersonStanding,
   MessageSquareHeart,
   Quote,
   Users,
@@ -27,6 +28,7 @@ export const TRAINER_GROUPS: { title?: string; items: Item[] }[] = [
     items: [
       { href: "/treinador", label: "Início", icon: LayoutDashboard, exact: true },
       { href: "/treinador/notificacoes", label: "Notificações", icon: Bell },
+      { href: "/aluno", label: "Meus treinos", icon: PersonStanding },
     ],
   },
   {

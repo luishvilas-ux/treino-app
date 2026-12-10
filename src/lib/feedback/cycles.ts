@@ -47,11 +47,14 @@ export async function loadTrainerCycles(db: Db, opts: { today: string; settings:
     plansQ = plansQ.eq("student_id", opts.studentId);
     fbQ = fbQ.eq("student_id", opts.studentId);
   }
-  const [{ data: plans }, { data: feedbacks, error }, { data: students }] = await Promise.all([
+  const [{ data: allPlans }, { data: feedbacks, error }, { data: students }] = await Promise.all([
     plansQ,
     fbQ,
     db.from("profiles").select("id, full_name").eq("role", "student"),
   ]);
+  // Só fichas de alunos (a ficha pessoal do treinador, "Meus treinos", não entra no ciclo de feedback).
+  const studentIds = new Set((students ?? []).map((s) => s.id));
+  const plans = (allPlans ?? []).filter((p) => p.student_id && studentIds.has(p.student_id));
   if (error) return { rows: [] as CycleRow[], installed: false };
 
   const fbIds = (feedbacks ?? []).map((f) => f.id);

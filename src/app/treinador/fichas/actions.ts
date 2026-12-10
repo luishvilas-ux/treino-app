@@ -43,7 +43,8 @@ const planSchema = z
 const createPlanSchema = z.intersection(
   planSchema,
   z.object({
-    student_id: uuid.or(z.literal("modelo")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
+    // "eu" = ficha para o próprio treinador ("Meus treinos", migração 007).
+    student_id: uuid.or(z.literal("modelo")).or(z.literal("eu")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
     initial_sessions: requiredNumber({ min: 0, max: 7, int: true, label: "Sessões" }),
   }),
 );
@@ -54,20 +55,24 @@ export async function createPlan(_prev: ActionState, formData: FormData): Promis
   if (!parsed.success) return zodToState(parsed.error);
   const { initial_sessions, student_id, ...plan } = parsed.data;
   const isTemplate = student_id === "modelo";
+  const forMe = student_id === "eu";
 
   const { data: created, error } = await supabase
     .from("workout_plans")
     .insert({
       ...plan,
       trainer_id: profile.id,
-      student_id: isTemplate ? null : student_id,
+      student_id: isTemplate ? null : forMe ? profile.id : student_id,
       is_template: isTemplate,
       is_active: !isTemplate && formData.get("is_active") === "on",
     })
     .select("id")
     .single();
   if (error || !created) {
-    return { error: error?.code === "42501" ? "Aluno inválido." : dbErrorMessage(error) };
+    if (error?.code === "42501") {
+      return { error: forMe ? "Para treinar pelo app, rode antes a migração 007 no Supabase." : "Aluno inválido." };
+    }
+    return { error: dbErrorMessage(error) };
   }
 
   if (initial_sessions > 0) {
@@ -124,29 +129,31 @@ export async function setPlanActive(planId: string, active: boolean): Promise<Ac
 }
 
 export async function deletePlan(planId: string): Promise<ActionState> {
-  const { supabase } = await requireTrainer();
+  const { profile, supabase } = await requireTrainer();
   const { data, error } = await supabase.from("workout_plans").delete().eq("id", planId).select("student_id");
   if (error) return { error: dbErrorMessage(error) };
   if (!data?.length) return { error: "Ficha não encontrada." };
 
   revalidate();
-  redirect(data[0].student_id ? `/treinador/alunos/${data[0].student_id}` : "/treinador/fichas?status=modelos");
+  const owner = data[0].student_id;
+  redirect(!owner ? "/treinador/fichas?status=modelos" : owner === profile.id ? "/treinador/fichas" : `/treinador/alunos/${owner}`);
 }
 
 const duplicateSchema = z.object({
-  target_student_id: uuid.or(z.literal("modelo")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
+  target_student_id: uuid.or(z.literal("modelo")).or(z.literal("eu")).or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
   new_name: z.string().trim().min(2, "Informe o nome da nova ficha.").max(120),
 });
 
 export async function duplicatePlan(planId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { supabase } = await requireTrainer();
+  const { profile, supabase } = await requireTrainer();
   const parsed = duplicateSchema.safeParse(formToObject(formData, ["target_student_id", "new_name"]));
   if (!parsed.success) return zodToState(parsed.error);
 
   // Função SQL (security invoker): copia ficha + sessões + exercícios numa transação.
   const { data: newId, error } = await supabase.rpc("duplicate_workout_plan", {
     p_plan_id: planId,
-    p_target_student_id: parsed.data.target_student_id === "modelo" ? null : parsed.data.target_student_id,
+    p_target_student_id:
+      parsed.data.target_student_id === "modelo" ? null : parsed.data.target_student_id === "eu" ? profile.id : parsed.data.target_student_id,
     p_new_name: parsed.data.new_name,
   });
   if (error || !newId) return { error: dbErrorMessage(error) };

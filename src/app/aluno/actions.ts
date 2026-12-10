@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { dbErrorMessage, zodToState, type ActionState } from "@/lib/action-state";
 import { formToObject, optionalNumber, optionalText, uuid } from "@/lib/validation/common";
 
@@ -20,7 +20,7 @@ function resumeCutoffIso() {
 }
 
 export async function startWorkout(sessionId: string): Promise<ActionState> {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase, isTrainer } = await requireAthlete();
   if (!profile.is_active) return { error: "Seu acesso está desativado. Fale com seu treinador." };
   if (!uuid.safeParse(sessionId).success) return { error: "Treino inválido." };
 
@@ -43,6 +43,9 @@ export async function startWorkout(sessionId: string): Promise<ActionState> {
       .insert({ student_id: profile.id, session_id: sessionId })
       .select("id")
       .single();
+    if (isTrainer && error?.code === "42501") {
+      return { error: "Para treinar pelo app, rode antes a migração 007 no Supabase e deixe sua ficha ativa." };
+    }
     if (error || !data) return { error: dbErrorMessage(error) };
     logId = data.id;
   }
@@ -68,7 +71,7 @@ export async function saveSet(
   setNumber: number,
   values: { load_kg: number | null; reps_done: number | null; completed: boolean },
 ): Promise<ActionState> {
-  const { supabase } = await requireStudent();
+  const { supabase } = await requireAthlete();
   if (!uuid.safeParse(logId).success || !uuid.safeParse(sessionExerciseId).success) {
     return { error: "Registro inválido." };
   }
@@ -95,7 +98,7 @@ const finishSchema = z.object({
 });
 
 export async function finishWorkout(logId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const parsed = finishSchema.safeParse(formToObject(formData, ["perceived_effort", "comment"]));
   if (!parsed.success) return zodToState(parsed.error);
 
@@ -114,7 +117,7 @@ export async function finishWorkout(logId: string, _prev: ActionState, formData:
 }
 
 export async function discardWorkout(logId: string): Promise<ActionState> {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const { error } = await supabase
     .from("workout_logs")
     .delete()
@@ -132,7 +135,7 @@ export async function discardWorkout(logId: string): Promise<ActionState> {
  * Conta para o progresso da ficha e para a sugestão do próximo treino.
  */
 export async function quickCompleteWorkout(sessionId: string): Promise<ActionState> {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   if (!profile.is_active) return { error: "Seu acesso está desativado. Fale com seu treinador." };
   if (!uuid.safeParse(sessionId).success) return { error: "Treino inválido." };
 

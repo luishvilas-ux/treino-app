@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { ChevronRight, History } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -25,7 +25,7 @@ export default function HistoryPage() {
 }
 
 async function HistoryList() {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const { data: logs } = await supabase
     .from("workout_logs")
     .select(

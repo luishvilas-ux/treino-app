@@ -55,6 +55,7 @@ export function PlanForm({
                 {!s.is_active ? " (inativo)" : ""}
               </option>
             ))}
+            <option value="eu">Eu (meus treinos)</option>
             <option value="modelo">Ficha modelo (sem aluno, para reaproveitar)</option>
           </Select>
         </Field>

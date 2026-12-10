@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { FileBarChart, Flame, Trophy } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { getProgress } from "@/lib/progress/data";
 import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -43,7 +43,7 @@ function Stat({ label, value, hint }: { label: string; value: React.ReactNode; h
 }
 
 async function Achievements() {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
   const p = await getProgress(supabase, profile.id, todayBR());
   const earned = p.badges.filter((b) => b.earned).length;
 

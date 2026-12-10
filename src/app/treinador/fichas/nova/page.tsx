@@ -37,7 +37,7 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
     supabase.from("workout_plans").select("id, name").eq("is_template", true).order("name"),
   ]);
 
-  if (!students?.length) {
+  if (!students?.length && aluno !== "eu") {
     return (
       <Card>
         <CardContent className="flex flex-col items-start gap-3 text-sm">
@@ -50,7 +50,7 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
     );
   }
 
-  const knownStudent = students.some((s) => s.id === aluno) ? aluno : undefined;
+  const knownStudent = (students ?? []).some((s) => s.id === aluno) ? aluno : undefined;
 
   return (
     <div className="flex flex-col gap-4">
@@ -86,8 +86,8 @@ async function NewPlan({ searchParams }: { searchParams: Promise<{ aluno?: strin
         )}
         <PlanForm
           action={createPlan}
-          students={students}
-          defaultStudentId={aluno === "modelo" || students.some((s) => s.id === aluno) ? aluno : undefined}
+          students={students ?? []}
+          defaultStudentId={aluno === "modelo" || aluno === "eu" || (students ?? []).some((s) => s.id === aluno) ? aluno : undefined}
           submitLabel="Criar e montar ficha"
         />
       </CardContent>

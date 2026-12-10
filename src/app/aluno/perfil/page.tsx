@@ -1,8 +1,8 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Bell, ChevronRight, FileBarChart, LogOut, Medal, Ruler, TrendingUp } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
+import { Bell, ChevronRight, FileBarChart, LayoutDashboard, LogOut, Medal, Ruler, TrendingUp } from "lucide-react";
+import { requireAthlete } from "@/lib/dal";
 import { signOut } from "@/app/auth/actions";
 import { Card } from "@/components/ui/card";
 import { Avatar } from "@/components/ui/avatar";
@@ -27,7 +27,9 @@ export default function ProfilePage() {
 }
 
 async function Profile() {
-  const { profile } = await requireStudent();
+  const { profile, isTrainer } = await requireAthlete();
+  // Treinador em "Meus treinos": sem Corpo e avisos de aluno; atalho para o painel.
+  const links = isTrainer ? LINKS.filter((l) => l.href !== "/aluno/avaliacao" && l.href !== "/aluno/notificacoes") : LINKS;
   const name = profile.full_name || profile.email;
 
   return (
@@ -36,12 +38,12 @@ async function Profile() {
         <Avatar name={name} id={profile.id} size="lg" />
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold tracking-tight">{name}</h1>
-          <p className="truncate text-sm text-zinc-500">{profile.email}</p>
+          <p className="truncate text-sm text-zinc-500">{isTrainer ? "Meus treinos · treinador" : profile.email}</p>
         </div>
       </div>
 
       <Card className="divide-y divide-zinc-100 overflow-hidden">
-        {LINKS.map(({ href, label, hint, icon: Icon }) => (
+        {links.map(({ href, label, hint, icon: Icon }) => (
           <Link key={href} href={href} className="flex items-center gap-3 px-4 py-3.5 active:bg-zinc-50">
             <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700">
               <Icon className="size-5" />
@@ -54,6 +56,15 @@ async function Profile() {
           </Link>
         ))}
       </Card>
+
+      {isTrainer && (
+        <Link
+          href="/treinador"
+          className="flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 font-medium text-white active:bg-brand-700"
+        >
+          <LayoutDashboard className="size-5" /> Voltar ao painel do treinador
+        </Link>
+      )}
 
       <form action={signOut}>
         <button

@@ -19,13 +19,16 @@ export async function getLastLoads(supabase: Supabase, studentId: string, exerci
   return map;
 }
 
-/** Sessão com exercícios ordenados (o RLS só devolve sessões de fichas ativas do aluno). */
+/**
+ * Sessão com exercícios ordenados (o RLS só devolve sessões de fichas ativas do aluno).
+ * Para o treinador treinando, use `ownedSession` para conferir que a ficha é dele, para ele.
+ */
 export async function getSessionWithExercises(supabase: Supabase, sessionId: string) {
   const { data } = await supabase
     .from("workout_sessions")
     .select(
       `id, name, description,
-       plan:workout_plans(id, name),
+       plan:workout_plans(id, name, student_id, is_active),
        exercises:session_exercises(*,
          exercise:exercises(id, name, muscle_group, video_url, execution_tips))`,
     )
@@ -87,12 +90,13 @@ export async function getLoadSuggestions(
 }
 
 /** Maior carga já feita em cada exercício (séries concluídas), sem contar o treino atual. */
-export async function getBestLoads(supabase: Supabase, exerciseIds: string[], excludeLogId: string) {
+export async function getBestLoads(supabase: Supabase, studentId: string, exerciseIds: string[], excludeLogId: string) {
   const map = new Map<string, number>();
   if (exerciseIds.length === 0) return map;
   const { data } = await supabase
     .from("set_logs")
-    .select("exercise_id, load_kg")
+    .select("exercise_id, load_kg, log:workout_logs!inner(student_id)")
+    .eq("log.student_id", studentId)
     .in("exercise_id", exerciseIds)
     .eq("completed", true)
     .neq("workout_log_id", excludeLogId)
@@ -103,4 +107,12 @@ export async function getBestLoads(supabase: Supabase, exerciseIds: string[], ex
     if (row.exercise_id && row.load_kg != null) map.set(row.exercise_id, Math.max(map.get(row.exercise_id) ?? 0, Number(row.load_kg)));
   }
   return map;
+}
+
+/** A sessão é de uma ficha ATIVA da própria pessoa? (aluno: sempre; treinador: só "Meus treinos"). */
+export function ownedSession<T extends { plan: { student_id: string | null; is_active: boolean } | null }>(
+  session: T | null,
+  userId: string,
+): session is T {
+  return !!session && session.plan?.student_id === userId && session.plan.is_active;
 }

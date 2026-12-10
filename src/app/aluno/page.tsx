@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
 import { CalendarClock, Check, ChevronRight, CirclePlay, ClipboardList, Flame, Lock, Medal, Share2, Trophy } from "lucide-react";
-import { requireStudent } from "@/lib/dal";
+import { requireAthlete } from "@/lib/dal";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { ListSkeleton, Skeleton } from "@/components/ui/skeleton";
@@ -33,7 +33,7 @@ export default function StudentHomePage() {
 }
 
 async function StudentHome() {
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase, isTrainer, trainerId } = await requireAthlete();
   const firstName = profile.full_name.split(" ")[0] || "aluno";
 
   if (!profile.is_active) {
@@ -52,10 +52,14 @@ async function StudentHome() {
     supabase
       .from("workout_plans")
       .select("id, name, description, end_date, sessions:workout_sessions(id, name, description, position, exercises:session_exercises(id))")
+      // Filtros explícitos: o treinador em "Meus treinos" também enxerga as fichas dos alunos.
+      .eq("student_id", profile.id)
+      .eq("is_active", true)
       .order("created_at", { ascending: false }),
     supabase
       .from("workout_logs")
       .select("id, session_id, session_name, started_at, finished_at, perceived_effort")
+      .eq("student_id", profile.id)
       .order("started_at", { ascending: false })
       .limit(40),
     supabase
@@ -74,12 +78,13 @@ async function StudentHome() {
         .from("workout_logs")
         .select("plan_id")
         .in("plan_id", planIds)
+        .eq("student_id", profile.id)
         .not("finished_at", "is", null)
     : { data: [] as { plan_id: string | null }[] };
   // Feedback do ciclo (módulo opcional: se a migração 004 não foi aplicada, nada aparece).
   const [fbSettings, { data: feedbacks }] = await Promise.all([
-    getFeedbackSettings(supabase, profile.trainer_id),
-    planIds.length
+    isTrainer ? Promise.resolve(null) : getFeedbackSettings(supabase, trainerId),
+    planIds.length && !isTrainer
       ? supabase.from("plan_feedbacks").select("plan_id, status").in("plan_id", planIds)
       : Promise.resolve({ data: [] as { plan_id: string | null; status: string }[] }),
   ]);
@@ -123,7 +128,7 @@ async function StudentHome() {
         <p className="text-zinc-500">{openLog ? "Seu treino está em andamento." : "Bora treinar hoje?"}</p>
       </div>
 
-      <StudentOnboarding hasWorkout={(recentDays ?? []).length > 0 || finished.length > 0} />
+      {!isTrainer && <StudentOnboarding hasWorkout={(recentDays ?? []).length > 0 || finished.length > 0} />}
 
       {(plans?.length ?? 0) > 0 && (
         <Card className="p-4">
@@ -193,7 +198,18 @@ async function StudentHome() {
         <Card className="flex flex-col items-center p-8 text-center">
           <ClipboardList className="mb-3 size-8 text-zinc-300" />
           <p className="font-medium">Nenhuma ficha disponível</p>
-          <p className="mt-1 text-sm text-zinc-500">Assim que seu treinador liberar sua ficha, ela aparece aqui.</p>
+          {isTrainer ? (
+            <>
+              <p className="mt-1 text-sm text-zinc-500">
+                Monte uma ficha para você: em Fichas → Nova ficha, escolha <strong>&ldquo;Eu (meus treinos)&rdquo;</strong> e ative-a.
+              </p>
+              <Link href="/treinador/fichas/nova?aluno=eu" className={buttonVariants({ className: "mt-4" })}>
+                Criar minha ficha
+              </Link>
+            </>
+          ) : (
+            <p className="mt-1 text-sm text-zinc-500">Assim que seu treinador liberar sua ficha, ela aparece aqui.</p>
+          )}
         </Card>
       ) : (
         plans.map((plan) => {
@@ -234,8 +250,8 @@ async function StudentHome() {
                     <strong>
                       {deadline.status === "expired" ? "Hora de trocar a ficha!" : "Sua ficha está acabando"}
                     </strong>{" "}
-                    &ldquo;{plan.name}&rdquo; {deadlineLabel(deadline.days)} ({formatDate(plan.end_date)}). Fale com seu
-                    treinador para montar a próxima.
+                    &ldquo;{plan.name}&rdquo; {deadlineLabel(deadline.days)} ({formatDate(plan.end_date)}).{" "}
+                    {isTrainer ? "Hora de montar a próxima para você." : "Fale com seu treinador para montar a próxima."}
                   </p>
                 </div>
               )}

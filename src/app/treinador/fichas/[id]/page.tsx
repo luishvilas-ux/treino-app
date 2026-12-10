@@ -36,7 +36,7 @@ async function PlanLoader({
   searchParams: Promise<{ copiada?: string; ia?: string; usar?: string; aluno?: string }>;
 }) {
   const [{ id }, { copiada, ia, usar, aluno }] = await Promise.all([params, searchParams]);
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
 
   const [{ data: plan }, { data: library }, { data: students }, { count: doneCount }] = await Promise.all([
     supabase
@@ -72,12 +72,14 @@ async function PlanLoader({
     .map((s) => ({ ...s, exercises: [...s.exercises].sort((a, b) => a.position - b.position) }));
 
   const student = plan.student;
+  // Ficha do próprio treinador ("Meus treinos"): não há página de aluno para ele.
+  const isMine = !!student && student.id === profile.id;
 
   return (
     <>
       <PageHeader
-        backHref={student ? `/treinador/alunos/${student.id}` : "/treinador/fichas?status=modelos"}
-        backLabel={student ? student.full_name : "Fichas modelo"}
+        backHref={isMine ? "/treinador/fichas" : student ? `/treinador/alunos/${student.id}` : "/treinador/fichas?status=modelos"}
+        backLabel={isMine ? "Fichas" : student ? student.full_name : "Fichas modelo"}
         title={
           <span className="flex flex-wrap items-center gap-2">
             {plan.name}
@@ -93,9 +95,15 @@ async function PlanLoader({
             "Modelo sem aluno: monte os treinos e depois use o botão \"Usar modelo\" para copiar para um aluno."
           ) : (
           <span className="flex flex-wrap gap-x-4 gap-y-1">
-            <Link href={`/treinador/alunos/${student.id}`} className="hover:text-zinc-900 hover:underline">
-              {student.full_name}
-            </Link>
+            {isMine ? (
+              <Link href="/aluno" className="font-medium text-brand-700 hover:underline">
+                Minha ficha · abrir em Meus treinos
+              </Link>
+            ) : (
+              <Link href={`/treinador/alunos/${student.id}`} className="hover:text-zinc-900 hover:underline">
+                {student.full_name}
+              </Link>
+            )}
             {student.goal && (
               <span className="inline-flex items-center gap-1">
                 <Target className="size-3.5" /> {student.goal}

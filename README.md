@@ -64,6 +64,14 @@ Em **Fichas → Gerar com IA**, escolha o aluno, o número de sessões, o nível
 
 Para ligar: crie uma chave em **console.anthropic.com** (é preciso colocar créditos; cada ficha custa poucos centavos de dólar), cadastre na Vercel como `ANTHROPIC_API_KEY` (deixe marcada como secreta/Sensitive) e faça um novo deploy.
 
+### Treinar você também ("Meus treinos")
+
+Requer a migração `supabase/migrations/007_treinador_treina.sql` (rodar uma vez no SQL Editor; reversão em `007_treinador_treina_down.sql`).
+
+1. **Fichas → Nova ficha**, no campo *Aluno* escolha **Eu (meus treinos)** e deixe a ficha **ativa**. Também dá para copiar uma ficha modelo ou de aluno para você ("Para qual aluno?" → *Eu*).
+2. No menu, abra **Meus treinos**: são as mesmas telas do aluno (treino do dia, registro com descanso, cargas, conquistas, histórico). O botão **Painel** volta para a área do treinador.
+3. Seus treinos não entram nas listas e contagens dos alunos (Início, Painel do mês, feedbacks).
+
 ## Como usar (aluno)
 
 1. Entre com o e-mail e a senha que o treinador enviou.

@@ -4,10 +4,10 @@
 DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$DIR/../.."
 Q="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-55432} -U ${PGUSER:-postgres}"
 $Q -q -c "drop database if exists treino" -c "create database treino" >/dev/null
-for f in "$DIR"/supabase-stub.sql "$ROOT"/supabase/schema.sql "$ROOT"/supabase/migrations/002_tecnicas.sql "$ROOT"/supabase/migrations/003_melhorias.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/006_frases.sql "$ROOT"/supabase/migrations/006_frases.sql; do
+for f in "$DIR"/supabase-stub.sql "$ROOT"/supabase/schema.sql "$ROOT"/supabase/migrations/002_tecnicas.sql "$ROOT"/supabase/migrations/003_melhorias.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/006_frases.sql "$ROOT"/supabase/migrations/006_frases.sql "$ROOT"/supabase/migrations/007_treinador_treina.sql "$ROOT"/supabase/migrations/007_treinador_treina.sql; do
   $Q -d treino -v ON_ERROR_STOP=1 -q -f $f >/dev/null 2>/tmp/treino-err.log || { echo "ERRO em $f"; cat /tmp/treino-err.log; exit 1; }
 done
-echo "migrações OK (004, 005 e 006 aplicadas 2x: idempotentes)"
+echo "migrações OK (004 a 007 aplicadas 2x: idempotentes)"
 $Q -d treino -q -f "$DIR"/feedback-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste"; cat /tmp/treino-err.log; exit 1; }
 $Q -d treino -A -t -F ' | ' -c "select case when ok then 'OK   ' else 'FALHA' end, test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
 
@@ -38,3 +38,13 @@ $Q -d treino -A -t -F ' | ' -c "select 'FALHA', test, coalesce(detail,'') from _
 $Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/006_frases_down.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO na reversão 006"; cat /tmp/treino-err.log; exit 1; }
 $Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/006_frases.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 006"; cat /tmp/treino-err.log; exit 1; }
 echo "006: reversão e reaplicação OK"
+
+# O treinador treina (007)
+$Q -d treino -q -f "$DIR"/self-training-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste do treinador treinando"; cat /tmp/treino-err.log; exit 1; }
+echo "treinador treina (007):"
+$Q -d treino -A -t -F ' | ' -c "select 'FALHA', test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/007_treinador_treina_down.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO na reversão 007"; cat /tmp/treino-err.log; exit 1; }
+KEPT=$($Q -d treino -A -t -c "select count(*) from workout_logs where student_id = '00000000-0000-0000-0000-0000000000a1'")
+echo "reversão 007: treinos do professor preservados=$KEPT"
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/007_treinador_treina.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 007"; cat /tmp/treino-err.log; exit 1; }
+echo "007: reversão e reaplicação OK"

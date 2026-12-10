@@ -79,14 +79,14 @@ export default function TrainerHomePage() {
 }
 
 async function Stats() {
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
   const weekAgo = daysAgoIso(7);
 
   const [students, plans, exercises, workouts] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "student").eq("is_active", true),
-    supabase.from("workout_plans").select("id", { count: "exact", head: true }).eq("is_active", true),
+    supabase.from("workout_plans").select("id", { count: "exact", head: true }).eq("is_active", true).neq("student_id", profile.id),
     supabase.from("exercises").select("id", { count: "exact", head: true }).eq("is_archived", false),
-    supabase.from("workout_logs").select("id", { count: "exact", head: true }).gte("finished_at", weekAgo),
+    supabase.from("workout_logs").select("id", { count: "exact", head: true }).gte("finished_at", weekAgo).neq("student_id", profile.id),
   ]);
 
   const items = [
@@ -120,7 +120,7 @@ async function Stats() {
 
 /** Fichas ativas que terminam nos próximos dias (ou já venceram): lembrete de troca. */
 async function PlansToRenew() {
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
   const limit = new Date(`${todayBR()}T12:00:00Z`);
   limit.setUTCDate(limit.getUTCDate() + PLAN_REMINDER_DAYS);
 
@@ -128,6 +128,7 @@ async function PlansToRenew() {
     .from("workout_plans")
     .select("id, name, end_date, student:profiles!workout_plans_student_id_fkey(id, full_name)")
     .eq("is_active", true)
+    .neq("student_id", profile.id) // a ficha pessoal aparece em "Meus treinos"
     .not("end_date", "is", null)
     .lte("end_date", limit.toISOString().slice(0, 10))
     .order("end_date");
@@ -182,11 +183,12 @@ async function PlansToRenew() {
 }
 
 async function RecentWorkouts() {
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
   const { data: logs } = await supabase
     .from("workout_logs")
     .select("id, session_name, finished_at, perceived_effort, student:profiles!workout_logs_student_id_fkey(id, full_name)")
     .not("finished_at", "is", null)
+    .neq("student_id", profile.id) // os treinos do próprio treinador ficam em "Meus treinos"
     .order("finished_at", { ascending: false })
     .limit(8);
 

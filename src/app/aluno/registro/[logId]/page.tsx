@@ -2,8 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { requireStudent } from "@/lib/dal";
-import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads } from "@/lib/student-data";
+import { requireAthlete } from "@/lib/dal";
+import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads, ownedSession } from "@/lib/student-data";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { WorkoutSkeleton } from "@/components/ui/skeleton";
@@ -22,7 +22,7 @@ export default function WorkoutLogPage({ params }: PageProps<"/aluno/registro/[l
 
 async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }> }) {
   const { logId } = await params;
-  const { profile, supabase } = await requireStudent();
+  const { profile, supabase } = await requireAthlete();
 
   const { data: log } = await supabase
     .from("workout_logs")
@@ -33,7 +33,8 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
   if (!log) notFound();
   if (log.finished_at) redirect(`/aluno/historico/${log.id}`);
 
-  const session = log.session_id ? await getSessionWithExercises(supabase, log.session_id) : null;
+  const found = log.session_id ? await getSessionWithExercises(supabase, log.session_id) : null;
+  const session = ownedSession(found, profile.id) ? found : null;
   if (!session) {
     return (
       <Card className="p-6 text-center">
@@ -58,7 +59,7 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       profile.id,
       session.exercises.map((e) => ({ exerciseId: e.exercise?.id ?? null, sets: e.sets, repsMin: e.reps_min, repsMax: e.reps_max })),
     ),
-    getBestLoads(supabase, exerciseIds, log.id),
+    getBestLoads(supabase, profile.id, exerciseIds, log.id),
   ]);
 
   const groups = computeGroups(session.exercises);
