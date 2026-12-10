@@ -79,3 +79,51 @@ export const MODULES: Record<string, string> = {
   finance: "Financeiro", vehicles: "Veículos", home: "Rotinas", agenda: "Agenda", shopping: "Compras",
   assets: "Patrimônio", goals: "Metas", documents: "Documentos", reports: "Relatórios",
 };
+
+// ------------------------------- Veículos ----------------------------------
+export type Vehicle = {
+  id: Uuid; family_id: Uuid; nickname: string; vehicle_type: string; brand: string | null; model: string | null;
+  version: string | null; manufacture_year: number | null; model_year: number | null; plate: string | null;
+  renavam: string | null; color: string | null; fuel_type: string; tank_capacity: Money | null;
+  acquisition_date: string | null; acquisition_value: Money | null; acquisition_odometer: Money; current_odometer: Money;
+  market_value: Money | null; owner_member_id: Uuid | null; status: "active" | "sold" | "inactive"; notes: string | null;
+};
+export type FuelLogRow = {
+  id: Uuid; vehicle_id: Uuid; filled_at: string; odometer: Money; fuel_type: string; liters: Money; price_per_liter: Money;
+  total_amount: Money; full_tank: boolean; station: string | null; payment_method: string | null; account_id: Uuid | null;
+  card_id: Uuid | null; member_id: Uuid | null; notes: string | null;
+};
+export type MaintenanceRow = {
+  id: Uuid; vehicle_id: Uuid; service_date: string; odometer: Money | null; maintenance_type: string; kind: "preventive" | "corrective";
+  description: string | null; parts: string | null; parts_cost: Money; labor_cost: Money; total_cost: Money; provider: string | null;
+  warranty_until: string | null; payment_method: string | null; account_id: Uuid | null; card_id: Uuid | null; paid: boolean; notes: string | null;
+};
+export type PlanStatus = {
+  id: Uuid; vehicle_id: Uuid; maintenance_type: string; label: string; interval_km: Money | null; interval_months: number | null;
+  alert_km_before: Money; alert_days_before: number; last_done_date: string | null; last_done_odometer: Money | null;
+  current_odometer: Money; next_date: string | null; next_odometer: Money | null; plan_status: "unknown" | "overdue" | "due_soon" | "ok";
+};
+export type VehicleExpenseRow = {
+  id: Uuid; vehicle_id: Uuid; expense_type: string; description: string | null; amount: Money; expense_date: string;
+  due_date: string | null; paid_date: string | null; status: TransactionStatus; payment_method: string | null;
+  account_id: Uuid | null; card_id: Uuid | null; document_number: string | null; valid_until: string | null; notes: string | null;
+};
+
+export const VEHICLE_TYPE_LABEL: Record<string, string> = { car: "Carro", motorcycle: "Moto", truck: "Caminhão", van: "Van/Utilitário", other: "Outro" };
+export const VEHICLE_FUEL_LABEL: Record<string, string> = {
+  gasoline: "Gasolina", ethanol: "Etanol", flex: "Flex", diesel: "Diesel", gnv: "GNV", electric: "Elétrico", hybrid: "Híbrido",
+};
+export const FUEL_LABEL: Record<string, string> = {
+  gasoline: "Gasolina comum", gasoline_premium: "Gasolina aditivada/premium", ethanol: "Etanol", diesel: "Diesel",
+  gnv: "GNV", electric: "Elétrico (kWh)", other: "Outro",
+};
+export const MAINTENANCE_TYPE_LABEL: Record<string, string> = {
+  oil_change: "Troca de óleo", oil_filter: "Filtro de óleo", air_filter: "Filtro de ar", fuel_filter: "Filtro de combustível",
+  tires: "Pneus", alignment: "Alinhamento e balanceamento", brakes: "Freios", battery: "Bateria", suspension: "Suspensão",
+  belts: "Correias", spark_plugs: "Velas", brake_fluid: "Fluido de freio", coolant: "Arrefecimento", revision: "Revisão",
+  wash: "Lavagem/estética", mechanical: "Mecânica geral", other: "Outro",
+};
+export const VEHICLE_EXPENSE_LABEL: Record<string, string> = {
+  ipva: "IPVA", licensing: "Licenciamento", insurance: "Seguro", assistance: "Assistência 24h", financing: "Financiamento",
+  fine: "Multa", toll: "Pedágio", parking: "Estacionamento", wash: "Lavagem", accessory: "Acessório", other: "Outro",
+};
