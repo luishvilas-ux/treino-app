@@ -18,11 +18,13 @@ import { cn } from "@/lib/utils";
 export type RecentTx = { description: string; category_id: string | null; amount: string; competence_date: string; kind: string; account_id: string | null };
 
 export function TransactionForm({
-  kind: initialKind, categories, accounts, members, recent, tx, back, myMemberId,
+  kind: initialKind, categories, accounts, cards = [], defaultCardId, members, recent, tx, back, myMemberId,
 }: {
   kind: "income" | "expense";
   categories: Category[];
   accounts: Array<{ id: string; name: string }>;
+  cards?: Array<{ id: string; name: string }>;
+  defaultCardId?: string;
   members: Array<{ id: string; display_name: string }>;
   recent: RecentTx[];
   tx?: Partial<Transaction>;
@@ -36,7 +38,10 @@ export function TransactionForm({
   const [categoryId, setCategoryId] = useState(fieldValue(state, "category_id", tx?.category_id));
   const [amount, setAmount] = useState(fieldValue(state, "amount", tx?.amount ? moneyInput(tx.amount) : ""));
   const [competence, setCompetence] = useState(fieldValue(state, "competence_date", tx?.competence_date ?? todayISO()));
-  const [paid, setPaid] = useState(tx ? tx.status === "paid" : kind === "expense");
+  const [cardId, setCardId] = useState(fieldValue(state, "card_id", tx?.card_id ?? defaultCardId ?? ""));
+  const [paid, setPaid] = useState(tx ? tx.status === "paid" : kind === "expense" && !cardId);
+  // Estorno (lançado pela tela do cartão) mantém o tipo ao ser editado.
+  const isRefund = tx?.kind === "refund";
   const [installments, setInstallments] = useState(1);
   const [repeat, setRepeat] = useState("");
   const e = state.fieldErrors ?? {};
@@ -66,7 +71,7 @@ export function TransactionForm({
   return (
     <form action={action} className="flex flex-col gap-4" noValidate>
       <input type="hidden" name="id" value={tx?.id ?? ""} />
-      <input type="hidden" name="kind" value={kind} />
+      <input type="hidden" name="kind" value={isRefund ? "refund" : kind} />
       <input type="hidden" name="back" value={back} />
       <FormMessage state={state} />
       {linked && <p className="rounded-lg bg-sky-50 p-3 text-sm text-sky-800">Lançamento gerado automaticamente por outro módulo. O valor só pode ser alterado no registro de origem.</p>}
@@ -74,7 +79,7 @@ export function TransactionForm({
       {!editing && (
         <div className="grid grid-cols-2 rounded-lg bg-zinc-100 p-1" role="radiogroup" aria-label="Tipo">
           {(["expense", "income"] as const).map((k) => (
-            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setCategoryId(""); }}
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => { setKind(k); setCategoryId(""); if (k === "income") setCardId(""); }}
               className={cn("rounded-md py-2 text-sm font-medium text-zinc-600", kind === k && (k === "expense" ? "bg-surface text-red-700 shadow-xs" : "bg-surface text-brand-700 shadow-xs"))}>
               {k === "expense" ? "Despesa" : "Receita"}
             </button>
@@ -114,21 +119,33 @@ export function TransactionForm({
         <Field label="Data de competência" htmlFor="competence_date" error={e.competence_date} hint="Mês ao qual o valor pertence.">
           <Input id="competence_date" name="competence_date" type="date" value={competence} onChange={(ev) => setCompetence(ev.target.value)} required />
         </Field>
-        <Field label={kind === "expense" ? "Vencimento" : "Previsão de recebimento"} htmlFor="due_date" error={e.due_date}>
-          <Input id="due_date" name="due_date" type="date" defaultValue={fieldValue(state, "due_date", tx?.due_date ?? "")} />
-        </Field>
-        <Field label={kind === "expense" ? "Conta de pagamento" : "Conta de destino"} htmlFor="account_id" error={e.account_id}>
-          <Select id="account_id" name="account_id" defaultValue={fieldValue(state, "account_id", tx?.account_id ?? (accounts.length === 1 ? accounts[0].id : ""))}>
-            <option value="">—</option>
-            {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-          </Select>
-        </Field>
-        <Field label="Forma de pagamento" htmlFor="payment_method">
-          <Select id="payment_method" name="payment_method" defaultValue={fieldValue(state, "payment_method", tx?.payment_method ?? "")}>
-            <option value="">—</option>
-            {Object.entries(PAYMENT_METHOD_LABEL).filter(([k]) => k !== "credit").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-          </Select>
-        </Field>
+        {kind === "expense" && cards.length > 0 && (
+          <Field label="Cartão de crédito" htmlFor="card_id" error={e.card_id} hint={cardId ? "Entra na fatura conforme a data da compra." : undefined}>
+            <Select id="card_id" name="card_id" value={cardId ?? ""} onChange={(ev) => { setCardId(ev.target.value); if (ev.target.value) setPaid(false); }}>
+              <option value="">Não (conta, Pix, boleto...)</option>
+              {cards.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        {!cardId && (
+          <>
+            <Field label={kind === "expense" ? "Vencimento" : "Previsão de recebimento"} htmlFor="due_date" error={e.due_date}>
+              <Input id="due_date" name="due_date" type="date" defaultValue={fieldValue(state, "due_date", tx?.due_date ?? "")} />
+            </Field>
+            <Field label={kind === "expense" ? "Conta de pagamento" : "Conta de destino"} htmlFor="account_id" error={e.account_id}>
+              <Select id="account_id" name="account_id" defaultValue={fieldValue(state, "account_id", tx?.account_id ?? (accounts.length === 1 ? accounts[0].id : ""))}>
+                <option value="">—</option>
+                {accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </Select>
+            </Field>
+            <Field label="Forma de pagamento" htmlFor="payment_method">
+              <Select id="payment_method" name="payment_method" defaultValue={fieldValue(state, "payment_method", tx?.payment_method ?? "")}>
+                <option value="">—</option>
+                {Object.entries(PAYMENT_METHOD_LABEL).filter(([k]) => k !== "credit").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </Select>
+            </Field>
+          </>
+        )}
         <Field label="Responsável" htmlFor="member_id">
           <Select id="member_id" name="member_id" defaultValue={fieldValue(state, "member_id", tx?.member_id ?? myMemberId)}>
             <option value="">—</option>
@@ -144,11 +161,15 @@ export function TransactionForm({
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-zinc-200 p-3">
-        <label className="flex items-center gap-2 text-sm font-medium">
-          <input type="checkbox" name="paid" checked={paid} onChange={(ev) => setPaid(ev.target.checked)} className="size-4 accent-brand-600" />
-          {kind === "expense" ? "Já foi pago" : "Já foi recebido"}
-        </label>
-        {paid && (
+        {cardId ? (
+          <p className="text-sm text-zinc-600">{tx?.status === "paid" ? "Fatura já paga." : "Fica pendente até o pagamento da fatura."}</p>
+        ) : (
+          <label className="flex items-center gap-2 text-sm font-medium">
+            <input type="checkbox" name="paid" checked={paid} onChange={(ev) => setPaid(ev.target.checked)} className="size-4 accent-brand-600" />
+            {kind === "expense" ? "Já foi pago" : "Já foi recebido"}
+          </label>
+        )}
+        {paid && !cardId && (
           <Field label={kind === "expense" ? "Data do pagamento" : "Data do recebimento"} htmlFor="paid_date">
             <Input id="paid_date" name="paid_date" type="date" defaultValue={fieldValue(state, "paid_date", tx?.paid_date ?? todayISO())} />
           </Field>

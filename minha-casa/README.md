@@ -18,7 +18,7 @@ patrimonial, doméstica e das rotinas de uma família.
 
 1. Crie um projeto **novo** em [supabase.com](https://supabase.com) (não reutilize o projeto de outro app).
 2. Em **SQL Editor**, execute, na ordem, os arquivos de [`supabase/migrations`](supabase/migrations)
-   (`0001_core.sql` … `0007_storage.sql`). Ou, com a CLI: `supabase link` + `supabase db push`.
+   (`0001_core.sql` … `0008_cards_budget.sql`). Ou, com a CLI: `supabase link` + `supabase db push`.
 3. **Authentication → URL Configuration**:
    - *Site URL*: endereço do app (ex.: `http://localhost:3000`);
    - *Redirect URLs*: `http://localhost:3000/auth/confirm` e o equivalente do domínio de produção.

@@ -39,12 +39,22 @@ Visões (`security_invoker`): `v_account_balances`, `v_invoices`, `v_card_summar
 - Compra no cartão fica `pending` até a fatura ser quitada (`pay_invoice`, total ou parcial);
   então todas viram `paid`. Fatura paga não aceita novas compras/alterações (use estorno).
 - `reopen_invoice` (admin) desfaz pagamentos. Limite usado = saldo devedor de faturas não pagas (inclui parcelas futuras).
+- Estorno (`kind = 'refund'`) cuja data cai numa fatura já paga vai para a próxima fatura em aberto
+  (trigger `a_refund_invoice`, migração 0008), como a operadora faz. Compras comuns continuam bloqueadas.
+
+## Orçamento
+- `budgets`: um valor por categoria-pai e mês. `budget_overview(família, mês)` devolve planejado,
+  realizado (competência, inclui subcategorias, desconta estornos, ignora cancelados) e o realizado
+  do mês anterior. Respeita RLS: privados de outros integrantes não entram na soma de quem consulta.
+- `copy_budgets(família, de, para)` copia sem sobrescrever (usado em "copiar do mês anterior" e
+  "repetir até dezembro").
 
 ## Parcelamentos e recorrências
 - `create_installments`: divide em centavos, diferença na 1ª parcela; no cartão cada parcela cai na
   fatura do respectivo mês. `cancel_installments` cancela parcelas pendentes.
 - `generate_recurrences`: idempotente (único `(recurrence_id, occurrence_date)`), sem deriva de dia
   (31/01 → 28/02 → 31/03). Ocorrência excluída vira exceção e não é recriada.
+  Recorrência no cartão que cairia numa fatura já paga é ignorada (0008).
   `split_recurrence` altera "esta e as próximas" preservando ocorrências pagas e ajustes individuais.
 
 ## Veículos

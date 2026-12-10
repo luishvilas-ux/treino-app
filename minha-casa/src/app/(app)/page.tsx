@@ -155,9 +155,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Faturas de cartão</CardTitle><CreditCard className="size-4 text-zinc-400" /></CardHeader>
+          <CardHeader><CardTitle><Link href="/financeiro/cartoes" className="hover:underline">Faturas de cartão</Link></CardTitle><CreditCard className="size-4 text-zinc-400" /></CardHeader>
           <CardContent className="py-2">
-            {d.invoices.length === 0 ? <Empty>Nenhuma fatura em aberto. A gestão completa de cartões chega na Fase 2.</Empty> : (
+            {d.invoices.length === 0 ? <Empty>Nenhuma fatura em aberto.</Empty> : (
               <ul className="divide-y divide-zinc-100">
                 {d.invoices.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2 py-2 text-sm">
@@ -173,9 +173,9 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         </Card>
 
         <Card>
-          <CardHeader><CardTitle>Orçamento do mês</CardTitle></CardHeader>
+          <CardHeader><CardTitle><Link href="/financeiro/orcamento" className="hover:underline">Orçamento do mês</Link></CardTitle></CardHeader>
           <CardContent className="py-3">
-            {d.budgets.length === 0 ? <Empty>Sem orçamento definido para o período (Fase 2).</Empty> : (
+            {d.budgets.length === 0 ? <Empty>Sem orçamento definido para o período.</Empty> : (
               <ul className="flex flex-col gap-3">
                 {d.budgets.map((b) => (
                   <li key={b.category} className="text-sm">

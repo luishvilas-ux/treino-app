@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Editar lançamento" };
 export default async function EditTransactionPage({ params, searchParams }: PageProps<"/financeiro/lancamentos/[id]">) {
   const { id } = await params;
   const sp = (await searchParams) as Record<string, string | undefined>;
-  const back = sp.voltar?.startsWith("/financeiro/lancamentos") ? sp.voltar : "/financeiro/lancamentos";
+  const back = sp.voltar?.startsWith("/financeiro/lancamentos") || sp.voltar?.startsWith("/financeiro/cartoes") ? sp.voltar : "/financeiro/lancamentos";
   const { supabase, family, member } = await requireFamily();
   const { data: tx } = await supabase.from("transactions").select("*").eq("id", id).eq("family_id", family.id).maybeSingle<Transaction>();
   if (!tx) notFound();
@@ -29,7 +29,7 @@ export default async function EditTransactionPage({ params, searchParams }: Page
   return (
     <div className="mx-auto flex max-w-2xl flex-col gap-4">
       <PageHeader
-        title={tx.kind === "income" ? "Editar receita" : "Editar despesa"}
+        title={tx.kind === "income" ? "Editar receita" : tx.kind === "refund" ? "Editar estorno" : "Editar despesa"}
         backHref={back}
         description={<>Criado por {nameOf(tx.created_by)} em {formatDateTime(tx.created_at)}{tx.updated_by ? <> · alterado por {nameOf(tx.updated_by)} em {formatDateTime(tx.updated_at)}</> : null}</>}
         actions={!linked && <Link href={`/financeiro/lancamentos/novo?duplicar=${tx.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Copy />Duplicar</Link>}

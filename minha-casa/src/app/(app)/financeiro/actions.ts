@@ -17,13 +17,14 @@ const optDate = z.string().optional().transform((v) => (v ? v : null)).refine((v
 const optUuid = z.string().optional().transform((v) => (v ? v : null));
 
 const txSchema = z.object({
-  kind: z.enum(["income", "expense"]),
+  kind: z.enum(["income", "expense", "refund"]),
   description: z.string().trim().min(1, "Informe a descrição.").max(120),
   amount: money,
   category_id: optUuid,
   account_id: optUuid,
+  card_id: optUuid,
   member_id: optUuid,
-  payment_method: z.enum(["", "pix", "debit", "credit", "cash", "boleto", "transfer", "auto_debit", "other"]).transform((v) => v || null),
+  payment_method: z.enum(["", "pix", "debit", "credit", "cash", "boleto", "transfer", "auto_debit", "other"]).default("").transform((v) => v || null),
   competence_date: date,
   due_date: optDate,
   paid: z.string().optional(),
@@ -43,7 +44,7 @@ const REPEAT: Record<string, { unit: string; count: number }> = {
 
 function backTo(formData: FormData) {
   const b = String(formData.get("back") ?? "");
-  return b.startsWith("/financeiro/lancamentos") ? b : "/financeiro/lancamentos";
+  return b.startsWith("/financeiro/lancamentos") || b.startsWith("/financeiro/cartoes") ? b : "/financeiro/lancamentos";
 }
 function withOk(url: string, ok: string) {
   return `${url}${url.includes("?") ? "&" : "?"}ok=${ok}`;
@@ -55,7 +56,9 @@ export async function saveTransaction(_prev: ActionState, formData: FormData): P
   const v = parsed.data;
   const { supabase, family } = await requireFamily();
   const id = String(formData.get("id") ?? "");
-  const paid = v.paid === "on";
+  // Compra no cartão: entra na fatura (o banco define vencimento e situação).
+  const card = v.kind !== "income" ? v.card_id : null;
+  const paid = !card && v.paid === "on";
   if (paid && !v.account_id) return { error: "Para marcar como pago/recebido, escolha a conta.", fieldErrors: { account_id: "Escolha a conta." } };
 
   const row = {
@@ -64,9 +67,10 @@ export async function saveTransaction(_prev: ActionState, formData: FormData): P
     description: v.description,
     amount: centsToDecimal(v.amount),
     category_id: v.category_id,
-    account_id: v.account_id,
+    account_id: card ? null : v.account_id,
+    card_id: card,
     member_id: v.member_id,
-    payment_method: v.payment_method,
+    payment_method: card ? "credit" : v.payment_method,
     competence_date: v.competence_date,
     due_date: v.due_date ?? v.competence_date,
     status: paid ? "paid" : "pending",
@@ -85,8 +89,8 @@ export async function saveTransaction(_prev: ActionState, formData: FormData): P
     const r = REPEAT[v.repeat];
     const { data: rec, error } = await supabase.from("recurrences").insert({
       family_id: family.id, kind: v.kind, description: v.description, amount: row.amount,
-      category_id: v.category_id, account_id: v.account_id, member_id: v.member_id,
-      payment_method: v.payment_method, is_essential: row.is_essential, interval_unit: r.unit,
+      category_id: v.category_id, account_id: row.account_id, card_id: card, member_id: v.member_id,
+      payment_method: row.payment_method, is_essential: row.is_essential, interval_unit: r.unit,
       interval_count: r.count, start_date: row.due_date, notes: v.notes, visibility: v.visibility,
     }).select("id").single();
     if (error) return { error: dbErrorMessage(error) };
@@ -101,7 +105,7 @@ export async function saveTransaction(_prev: ActionState, formData: FormData): P
     const { error } = await supabase.rpc("create_installments", {
       p: {
         family_id: family.id, description: v.description, amount: centsToDecimal(v.amount), installments: v.installments,
-        category_id: v.category_id, account_id: v.account_id, member_id: v.member_id, payment_method: v.payment_method,
+        category_id: v.category_id, account_id: row.account_id, card_id: card, member_id: v.member_id, payment_method: row.payment_method,
         competence_date: v.competence_date, due_date: row.due_date, is_essential: row.is_essential, notes: v.notes, visibility: v.visibility,
       },
     });

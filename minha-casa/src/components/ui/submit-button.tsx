@@ -12,6 +12,7 @@ export function SubmitButton({
   size,
   className,
   disabled,
+  "aria-label": ariaLabel,
 }: {
   children: React.ReactNode;
   pendingText?: string;
@@ -19,10 +20,11 @@ export function SubmitButton({
   size?: ButtonSize;
   className?: string;
   disabled?: boolean;
+  "aria-label"?: string;
 }) {
   const { pending } = useFormStatus();
   return (
-    <Button type="submit" variant={variant} size={size} className={className} disabled={pending || disabled}>
+    <Button type="submit" variant={variant} size={size} className={className} disabled={pending || disabled} aria-label={ariaLabel}>
       {pending ? (
         <>
           <Loader2 className="animate-spin" />

@@ -23,12 +23,14 @@ export default async function NewTransactionPage({ searchParams }: PageProps<"/f
       base = { ...rest, source_type: "manual", description: src.description.replace(/ \(\d+\/\d+\)$/, ""), competence_date: todayISO(), due_date: todayISO(), status: "pending", paid_date: null };
     }
   }
+  // ?cartao=<id> pré-seleciona o cartão; ?cartao=1 escolhe o único/primeiro.
+  const defaultCardId = sp.cartao ? (data.cards.find((c) => c.id === sp.cartao) ?? data.cards[0])?.id : undefined;
   const kind = sp.tipo === "income" ? "income" : base?.kind === "income" ? "income" : "expense";
   return (
     <div className="mx-auto max-w-2xl">
-      <PageHeader title={sp.duplicar ? "Duplicar lançamento" : kind === "income" ? "Nova receita" : "Nova despesa"} backHref="/financeiro/lancamentos" />
+      <PageHeader title={sp.duplicar ? "Duplicar lançamento" : kind === "income" ? "Nova receita" : "Nova despesa"} backHref={sp.cartao ? "/financeiro/cartoes" : "/financeiro/lancamentos"} />
       <Card><CardContent>
-        <TransactionForm kind={kind} {...data} tx={base ? { ...base, id: undefined } : undefined} back="/financeiro/lancamentos" myMemberId={member.id} />
+        <TransactionForm kind={kind} {...data} defaultCardId={defaultCardId} tx={base ? { ...base, id: undefined } : undefined} back={sp.cartao ? `/financeiro/cartoes${data.cards.some((c) => c.id === sp.cartao) ? `/${sp.cartao}` : ""}` : "/financeiro/lancamentos"} myMemberId={member.id} />
       </CardContent></Card>
     </div>
   );

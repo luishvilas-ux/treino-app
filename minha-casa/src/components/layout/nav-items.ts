@@ -19,8 +19,8 @@ export const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
     items: [
       { href: "/financeiro/lancamentos", label: "Lançamentos", icon: ArrowLeftRight, module: "finance" },
       { href: "/financeiro/contas", label: "Contas", icon: Wallet, module: "finance" },
-      { href: "/financeiro/cartoes", label: "Cartões", icon: CreditCard, phase: 2, module: "finance" },
-      { href: "/financeiro/orcamento", label: "Orçamento", icon: PieChart, phase: 2, module: "finance" },
+      { href: "/financeiro/cartoes", label: "Cartões", icon: CreditCard, module: "finance" },
+      { href: "/financeiro/orcamento", label: "Orçamento", icon: PieChart, module: "finance" },
     ],
   },
   {

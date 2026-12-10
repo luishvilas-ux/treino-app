@@ -14,12 +14,12 @@ Legenda: ✅ concluído e testado · 🟡 parcial (detalhe ao lado) · ⬜ pende
   evolução mensal, seleção de mês/ano/período, atalhos, projeção do saldo, avisos automáticos
 - ✅ PWA (manifesto, ícones, offline)
 
-## Fase 2 – Gestão financeira 🟡
+## Fase 2 – Gestão financeira 🟡 (falta: edição de categorias e anexos)
 - ✅ Receitas e despesas (criar, editar, duplicar, excluir, marcar pago, filtros, CSV, privado/compartilhado)
 - ✅ Contas e carteiras, saldos, transferências
 - ✅ Parcelamentos (boleto/carnê) · ✅ Recorrências (gerar, alterar uma, "esta e as próximas", encerrar)
-- 🗄️ Cartões de crédito: faturas, parcelas no cartão, pagamento sem dupla contagem, estornos, limite (banco testado; falta tela)
-- 🗄️ Orçamento mensal por categoria, alertas 80%/100%, cópia para o novo ano (banco testado; falta tela)
+- ✅ Cartões de crédito: faturas, parcelas no cartão, pagamento total/parcial sem dupla contagem, estornos, cancelamento de parcelas, limite
+- ✅ Orçamento mensal por categoria, alertas 80%/100%, copiar do mês anterior, repetir até dezembro
 - ⬜ Subcategoria por despesa já existe; falta tela de edição de categorias (renomear/cor/ícone)
 - ⬜ Anexo de comprovante (depende do módulo de documentos)
 

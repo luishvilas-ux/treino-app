@@ -2,6 +2,24 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/). Versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] – 2026-12-10
+
+### Adicionado
+- **Cartões de crédito** (`/financeiro/cartoes`): cadastro (limite, fechamento, vencimento, titular,
+  conta pagadora), limite usado/disponível, faturas em aberto, tela da fatura por mês com
+  lançamentos, pagamento total ou parcial (sem dupla contagem), desfazer pagamento (admin),
+  estorno e cancelamento das parcelas restantes.
+- Compra no cartão pelo formulário de despesa (à vista, parcelada ou recorrente).
+- **Orçamento mensal** (`/financeiro/orcamento`): limite por categoria, realizado x planejado,
+  mês anterior, avisos de 80%/100% (com ícone e texto), gasto sem orçamento, copiar do mês anterior,
+  repetir até dezembro.
+- Migração `0008_cards_budget.sql` e suíte de testes `test_04_cards_budget.sql`.
+
+### Corrigido
+- Estorno lançado depois de a fatura ser paga era recusado; agora vai para a próxima fatura em aberto.
+- Recorrência no cartão com data numa fatura já paga interrompia a geração das recorrências da família.
+- Editar um estorno não o transforma mais em despesa.
+
 ## [0.1.0] – 2026-12-10
 
 ### Adicionado

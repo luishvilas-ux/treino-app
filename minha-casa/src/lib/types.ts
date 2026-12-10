@@ -22,6 +22,18 @@ export type Account = {
   include_in_total: boolean; visibility: "shared" | "private"; owner_member_id: Uuid | null;
 };
 export type AccountBalance = Account & { balance: Money };
+export type CreditCard = {
+  id: Uuid; family_id: Uuid; name: string; institution: string | null; holder_member_id: Uuid | null;
+  credit_limit: Money; closing_day: number; due_day: number; default_account_id: Uuid | null;
+  color: string | null; archived: boolean;
+};
+export type CardSummary = CreditCard & { limit_used: Money; limit_available: Money };
+export type InvoiceStatus = "open" | "closed" | "overdue" | "paid";
+export type Invoice = {
+  id: Uuid; family_id: Uuid; card_id: Uuid; card_name: string; reference_month: string; closing_date: string;
+  due_date: string; paid_at: string | null; total: Money; paid_amount: Money; status: InvoiceStatus;
+};
+export const INVOICE_STATUS_LABEL: Record<InvoiceStatus, string> = { open: "Aberta", closed: "Fechada", overdue: "Vencida", paid: "Paga" };
 export type TransactionKind = "income" | "expense" | "refund";
 export type TransactionStatus = "pending" | "paid" | "canceled";
 export type Transaction = {

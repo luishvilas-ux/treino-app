@@ -14,6 +14,7 @@ const bia = { name: "Bia Teste", email: `bia.${run}@teste.local`, pass: "senha56
 async function shot(page, name) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
 }
+let lastPage = null;
 function step(msg) { console.log("  •", msg); }
 
 async function signup(page, u, next) {
@@ -46,6 +47,7 @@ async function newTx(page, { kind, description, amount, category, paid, account,
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "pt-BR", timezoneId: "America/Sao_Paulo" });
   const page = await ctx.newPage();
+  lastPage = page;
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
 
@@ -117,6 +119,69 @@ async function newTx(page, { kind, description, amount, category, paid, account,
   assert.equal(csv.status(), 200);
   assert.match(await csv.text(), /Salário;5000,00/);
 
+  step("cartão de crédito: compras, parcelas, limite e pagamento da fatura");
+  await page.goto(`${BASE}/financeiro/cartoes`);
+  await page.getByRole("button", { name: "Novo cartão" }).first().click();
+  await page.getByLabel("Nome").fill("Cartão Teste");
+  await page.getByLabel("Limite (R$)").fill("2.000,00");
+  await page.getByLabel("Dia de fechamento").fill("10");
+  await page.getByLabel("Dia de vencimento").fill("20");
+  await page.getByLabel("Conta que paga a fatura").selectOption({ label: "Conta Corrente" });
+  await page.getByRole("button", { name: "Salvar" }).click();
+  await page.getByText("Cartão Teste").first().waitFor();
+  for (const [description, amount, installments, category] of [["Mercado no cartão", "120,00", 1, "Supermercado"], ["TV", "900,00", 3, null]]) {
+    await page.goto(`${BASE}/financeiro/lancamentos/novo?tipo=expense&cartao=1`);
+    assert.equal(await page.getByLabel("Conta de pagamento").count(), 0, "compra no cartão não pede conta");
+    await page.getByLabel("Descrição").fill(description);
+    await page.getByLabel("Valor (R$)").fill(amount);
+    if (category) await page.getByLabel("Categoria").selectOption({ label: category });
+    await page.getByLabel("Parcelas").fill(String(installments));
+    await page.getByRole("button", { name: "Salvar", exact: true }).click();
+    await page.waitForURL(/\/financeiro\/cartoes(\?|$)/);
+  }
+  // Limite usado inclui as parcelas futuras: 120 + 900
+  await page.getByText("R$ 1.020,00").first().waitFor();
+  await page.getByRole("link", { name: /Cartão Teste/ }).first().click();
+  await page.waitForURL(/\/financeiro\/cartoes\/[0-9a-f-]{36}/);
+  // Fatura atual: 120 + 1ª parcela 300
+  await page.getByText("R$ 420,00").first().waitFor();
+  await page.getByText("TV (1/3)").waitFor();
+  await shot(page, "08-fatura");
+  await page.getByRole("button", { name: "Pagar fatura" }).click();
+  await page.getByRole("button", { name: "Confirmar pagamento" }).click();
+  await page.getByText("Fatura paga").waitFor();
+  await page.goto(`${BASE}/financeiro/contas`);
+  // 4.949,90 - 420 (pagamento da fatura; as compras não são contadas de novo)
+  await page.getByText("R$ 4.529,90").first().waitFor();
+
+  step("estorno após a fatura paga vai para a próxima fatura");
+  await page.goto(`${BASE}/financeiro/cartoes`);
+  await page.getByRole("link", { name: /Cartão Teste/ }).first().click();
+  await page.waitForURL(/\/financeiro\/cartoes\/[0-9a-f-]{36}/);
+  await page.getByRole("button", { name: "Estorno" }).click();
+  await page.getByLabel("Descrição").fill("Estorno mercado");
+  await page.getByLabel("Valor (R$)").fill("50,00");
+  await page.getByLabel("Categoria da compra original").selectOption({ label: "Supermercado" });
+  await page.getByRole("button", { name: "Registrar" }).click();
+  await page.getByText("Estorno registrado").waitFor();
+  await page.reload();
+  // Próxima fatura em aberto: 2ª parcela 300 - estorno 50
+  await page.getByText("R$ 250,00").first().waitFor();
+
+  step("orçamento x realizado");
+  await page.goto(`${BASE}/financeiro/orcamento`);
+  await page.getByLabel("Orçamento de Casa (R$)").fill("150,00");
+  await page.getByRole("button", { name: "Salvar orçamento" }).click();
+  await page.getByText("Orçamento salvo").waitFor();
+  await page.reload();
+  assert.equal(await page.getByLabel("Orçamento de Casa (R$)").inputValue(), "150,00");
+  // Supermercado 120 - estorno 50 = 70 de 150 (47%)
+  const casa = page.locator("li").filter({ has: page.getByLabel("Orçamento de Casa (R$)") });
+  await casa.getByText("(47%)").waitFor();
+  await page.getByLabel("Orçamento de Casa (R$)").fill("60,00");
+  await casa.getByText("Acima do orçamento em").waitFor(); // aviso aparece antes de salvar
+  await shot(page, "09-orcamento");
+
   step("convite para outra integrante");
   await page.goto(`${BASE}/familia`);
   await page.getByRole("button", { name: "Convidar" }).click();
@@ -166,4 +231,12 @@ async function newTx(page, { kind, description, amount, category, paid, account,
   assert.deepEqual(errors, [], "sem erros de JavaScript na página");
   await browser.close();
   console.log("✔ Fluxo ponta a ponta concluído.");
-})().catch((e) => { console.error("✘", e); process.exit(1); });
+})().catch(async (e) => {
+  console.error("✘", e);
+  if (lastPage) {
+    console.error("URL:", lastPage.url());
+    console.error((await lastPage.locator("main").innerText().catch(() => "")).slice(0, 1500));
+    if (SHOTS) await lastPage.screenshot({ path: `${SHOTS}/erro.png`, fullPage: true }).catch(() => {});
+  }
+  process.exit(1);
+});
