@@ -9,7 +9,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { ThemeSwitcher, HideValuesButton } from "@/components/layout/ui-prefs";
 import { signOutEverywhere } from "@/app/auth/actions";
 import { toggleCategory } from "./actions";
-import { AddCategoryForm } from "./category-forms";
+import { AddCategoryForm, EditCategoryDialog } from "./category-forms";
+import { CategoryIcon } from "@/components/finance/category-icon";
 import { FamilyNameForm, AlertsForm } from "./settings-forms";
 import type { Category } from "@/lib/types";
 
@@ -62,16 +63,12 @@ export default async function SettingsPage() {
                   const subs = categories.filter((c) => c.parent_id === p.id);
                   return (
                     <li key={p.id} className="border-b border-zinc-100 py-2 text-sm">
-                      <div className="flex items-center justify-between">
-                        <span className={p.archived ? "text-zinc-400 line-through" : "font-medium"}>{p.name}</span>
-                        {isAdmin && (
-                          <ActionForm action={toggleCategory}>
-                            <input type="hidden" name="id" value={p.id} /><input type="hidden" name="archived" value={p.archived ? "0" : "1"} />
-                            <SubmitButton variant="ghost" size="icon-sm">{p.archived ? <ArchiveRestore /> : <Archive />}</SubmitButton>
-                          </ActionForm>
-                        )}
-                      </div>
-                      {subs.length > 0 && <p className="text-xs text-zinc-500">{subs.map((s) => s.name).join(" · ")}</p>}
+                      <CategoryRow c={p} isAdmin={isAdmin} strong />
+                      {subs.length > 0 && (
+                        <ul className="ml-6 border-l border-zinc-100 pl-2">
+                          {subs.map((s) => <li key={s.id}><CategoryRow c={s} isAdmin={isAdmin} /></li>)}
+                        </ul>
+                      )}
                     </li>
                   );
                 })}
@@ -94,6 +91,26 @@ export default async function SettingsPage() {
           <p className="text-xs text-zinc-500">A exportação contém os registros que você tem permissão de ver. Para excluir a conta e os dados, um administrador pode excluir a família (procedimento no README).</p>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+function CategoryRow({ c, isAdmin, strong }: { c: Category; isAdmin: boolean; strong?: boolean }) {
+  return (
+    <div className="flex min-h-9 items-center justify-between gap-2">
+      <span className={`flex min-w-0 items-center gap-2 ${c.archived ? "text-zinc-400 line-through" : strong ? "font-medium" : "text-zinc-700"}`}>
+        <CategoryIcon name={c.icon} color={c.archived ? null : c.color} />
+        <span className="truncate">{c.name}</span>
+      </span>
+      {isAdmin && (
+        <span className="flex shrink-0">
+          <EditCategoryDialog category={c} />
+          <ActionForm action={toggleCategory} confirm={c.archived ? undefined : `Arquivar "${c.name}"? Ela some dos formulários, mas o histórico é preservado.`}>
+            <input type="hidden" name="id" value={c.id} /><input type="hidden" name="archived" value={c.archived ? "0" : "1"} />
+            <SubmitButton variant="ghost" size="icon-sm" aria-label={c.archived ? `Reativar ${c.name}` : `Arquivar ${c.name}`}>{c.archived ? <ArchiveRestore /> : <Archive />}</SubmitButton>
+          </ActionForm>
+        </span>
+      )}
     </div>
   );
 }

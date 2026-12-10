@@ -2,6 +2,12 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/). Versões em [SemVer](https://semver.org/lang/pt-BR/).
 
+## [Não lançado]
+
+### Adicionado
+- Edição de categorias e subcategorias: nome, cor e ícone (administradores); arquivar subcategorias.
+- `lib/numbers.ts`: leitura de km/litros no formato brasileiro (com testes).
+
 ## [0.2.0] – 2026-12-10
 
 ### Adicionado
