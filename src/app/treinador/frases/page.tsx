@@ -8,8 +8,8 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { plural } from "@/lib/utils";
-import { addQuote, addStarterQuotes, deleteQuote, setQuoteActive, updateQuote } from "./actions";
-import { AddQuoteForm, QuoteRow } from "./quote-forms";
+import { addManyQuotes, addQuote, addStarterQuotes, deleteQuote, setQuoteActive, updateQuote } from "./actions";
+import { AddManyQuotesForm, AddQuoteForm, QuoteRow } from "./quote-forms";
 
 export const metadata: Metadata = { title: "Frases motivacionais" };
 
@@ -55,6 +55,13 @@ async function Content() {
         <p className="mb-3 font-semibold">Nova frase</p>
         <AddQuoteForm action={addQuote} />
       </Card>
+
+      <details className="rounded-xl border border-zinc-200 bg-white">
+        <summary className="cursor-pointer p-4 font-semibold">Colar várias frases de uma vez</summary>
+        <div className="border-t border-zinc-100 p-4">
+          <AddManyQuotesForm action={addManyQuotes} />
+        </div>
+      </details>
 
       <Card className="flex flex-wrap items-center gap-3 p-4">
         <Sparkles className="size-5 shrink-0 text-amber-500" />

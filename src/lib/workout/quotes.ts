@@ -36,3 +36,30 @@ export function pickQuote<T>(quotes: T[], seed: string): T | null {
   }
   return quotes[(h >>> 0) % quotes.length];
 }
+
+/**
+ * "Colar várias frases": uma por linha. Tira numeração ("1.", "2)", "3 -") e marcadores
+ * ("-", "•", "*"), aspas nas pontas, ignora linhas vazias/curtas/longas e repetidas.
+ */
+export function parseQuoteLines(input: string, existing: string[] = []) {
+  const seen = new Set(existing.map((t) => t.trim().toLowerCase()));
+  const ok: string[] = [];
+  const skipped: string[] = [];
+  for (const raw of input.split(/\r?\n/)) {
+    let t = raw.trim();
+    if (!t) continue;
+    t = t
+      .replace(/^(\d{1,3}\s*[.)\-–:]|[-•*–])\s*/, "")
+      .replace(/^["“”']+|["“”']+$/g, "")
+      .trim();
+    if (t.length < 3 || t.length > 280) {
+      skipped.push(raw.trim());
+      continue;
+    }
+    const key = t.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    ok.push(t);
+  }
+  return { ok, skipped };
+}

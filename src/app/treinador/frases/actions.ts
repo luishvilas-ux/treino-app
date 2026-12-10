@@ -5,7 +5,7 @@ import { z } from "zod";
 import { requireTrainer } from "@/lib/dal";
 import { dbErrorMessage, type ActionState } from "@/lib/action-state";
 import { uuid } from "@/lib/validation/common";
-import { STARTER_QUOTES } from "@/lib/workout/quotes";
+import { STARTER_QUOTES, parseQuoteLines } from "@/lib/workout/quotes";
 
 const MISSING = "Para usar as frases, rode no Supabase a migração 006_frases.sql.";
 const missing = (code?: string) => ["PGRST205", "42P01"].includes(code ?? "");
@@ -71,4 +71,23 @@ export async function addStarterQuotes(): Promise<ActionState> {
   if (error) return fail(error);
   revalidatePath("/treinador/frases");
   return { success: `${rows.length} frases adicionadas. Edite ou pause as que quiser.` };
+}
+
+/** "Colar várias frases": uma por linha (numeração e repetidas são ignoradas). */
+export async function addManyQuotes(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase } = await requireTrainer();
+  const input = String(formData.get("lines") ?? "");
+  if (input.length > 50_000) return { error: "Texto grande demais. Cole até 100 frases por vez." };
+  const { data: existing, error: readError } = await supabase.from("motivational_quotes").select("text");
+  if (readError) return fail(readError);
+  const { ok, skipped } = parseQuoteLines(input, (existing ?? []).map((q) => q.text));
+  if (ok.length > 100) return { error: "Cole até 100 frases por vez." };
+  if (!ok.length) {
+    return { error: skipped.length ? "Nenhuma frase válida (cada uma precisa ter de 3 a 280 caracteres)." : "Nenhuma frase nova: elas já estão na sua lista." };
+  }
+  const { error } = await supabase.from("motivational_quotes").insert(ok.map((text) => ({ text })));
+  if (error) return fail(error);
+  revalidatePath("/treinador/frases");
+  const extra = skipped.length ? ` ${skipped.length} linha(s) ignorada(s) por tamanho.` : "";
+  return { success: `${ok.length} ${ok.length === 1 ? "frase adicionada" : "frases adicionadas"}!${extra}` };
 }

@@ -112,3 +112,26 @@ export function QuoteRow({
     </li>
   );
 }
+
+export function AddManyQuotesForm({ action }: { action: Action }) {
+  const [key, setKey] = useState(0);
+  const [state, formAction] = useFormAction(action, () => setKey((k) => k + 1));
+  return (
+    <form action={formAction} className="flex flex-col gap-3" key={key}>
+      <Field label="Uma frase por linha" htmlFor="lines" hint="Pode colar com numeração (1., 2., ...): o app tira sozinho.">
+        <Textarea
+          id="lines"
+          name="lines"
+          rows={6}
+          required
+          defaultValue={fieldValue(state, "lines")}
+          placeholder={"1. Um passo, outro passo, e olha onde eu cheguei.\n2. Meu ritmo é meu, meu caminho também."}
+        />
+      </Field>
+      <FormMessage state={state} />
+      <SubmitButton pendingText="Adicionando..." variant="outline" className="self-start">
+        <Plus /> Adicionar todas
+      </SubmitButton>
+    </form>
+  );
+}
