@@ -4,10 +4,10 @@
 DIR="$(cd "$(dirname "$0")" && pwd)"; ROOT="$DIR/../.."
 Q="psql -h ${PGHOST:-/tmp} -p ${PGPORT:-55432} -U ${PGUSER:-postgres}"
 $Q -q -c "drop database if exists treino" -c "create database treino" >/dev/null
-for f in "$DIR"/supabase-stub.sql "$ROOT"/supabase/schema.sql "$ROOT"/supabase/migrations/002_tecnicas.sql "$ROOT"/supabase/migrations/003_melhorias.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/005_reacoes.sql; do
+for f in "$DIR"/supabase-stub.sql "$ROOT"/supabase/schema.sql "$ROOT"/supabase/migrations/002_tecnicas.sql "$ROOT"/supabase/migrations/003_melhorias.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/004_feedback.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/005_reacoes.sql "$ROOT"/supabase/migrations/006_frases.sql "$ROOT"/supabase/migrations/006_frases.sql; do
   $Q -d treino -v ON_ERROR_STOP=1 -q -f $f >/dev/null 2>/tmp/treino-err.log || { echo "ERRO em $f"; cat /tmp/treino-err.log; exit 1; }
 done
-echo "migrações OK (004 e 005 aplicadas 2x: idempotentes)"
+echo "migrações OK (004, 005 e 006 aplicadas 2x: idempotentes)"
 $Q -d treino -q -f "$DIR"/feedback-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste"; cat /tmp/treino-err.log; exit 1; }
 $Q -d treino -A -t -F ' | ' -c "select case when ok then 'OK   ' else 'FALHA' end, test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
 
@@ -30,3 +30,11 @@ LOGS=$($Q -d treino -A -t -c "select count(*) from workout_logs")
 echo "reversão 005: treinos preservados=$LOGS"
 $Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/005_reacoes.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 005"; cat /tmp/treino-err.log; exit 1; }
 echo "005 reaplicada após reversão: OK"
+
+# Frases motivacionais (006)
+$Q -d treino -q -f "$DIR"/quotes-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste de frases"; cat /tmp/treino-err.log; exit 1; }
+echo "frases (006):"
+$Q -d treino -A -t -F ' | ' -c "select 'FALHA', test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/006_frases_down.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO na reversão 006"; cat /tmp/treino-err.log; exit 1; }
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/006_frases.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 006"; cat /tmp/treino-err.log; exit 1; }
+echo "006: reversão e reaplicação OK"

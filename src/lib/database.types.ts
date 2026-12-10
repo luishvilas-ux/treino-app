@@ -690,6 +690,31 @@ export type Database = {
         };
         Relationships: [];
       };
+      motivational_quotes: {
+        Row: {
+          id: string;
+          trainer_id: string;
+          text: string;
+          author: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          /** Padrão no banco: o usuário logado. */
+          trainer_id?: string;
+          text: string;
+          author?: string | null;
+          is_active?: boolean;
+        };
+        Update: {
+          text?: string;
+          author?: string | null;
+          is_active?: boolean;
+        };
+        Relationships: [];
+      };
       workout_reactions: {
         Row: {
           workout_log_id: string;

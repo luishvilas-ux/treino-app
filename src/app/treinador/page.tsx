@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Activity, BarChart3, Bell, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
+import { Activity, BarChart3, Bell, Quote, CalendarClock, ClipboardList, Dumbbell, Plus, Users } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { InactiveStudents, WeeklySummary } from "@/components/trainer/weekly-summary";
 import { LatePayments } from "@/components/trainer/late-payments";
@@ -30,6 +30,9 @@ export default function TrainerHomePage() {
               <Suspense fallback={null}>
                 <UnreadBadge />
               </Suspense>
+            </Link>
+            <Link href="/treinador/frases" className={buttonVariants({ variant: "outline" })} aria-label="Frases motivacionais">
+              <Quote /> <span className="hidden sm:inline">Frases</span>
             </Link>
             <Link href="/treinador/painel" className={buttonVariants({ variant: "outline" })}>
               <BarChart3 /> Painel do mês
