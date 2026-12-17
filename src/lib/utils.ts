@@ -1,6 +1,9 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 
+/** Fuso usado para mostrar datas e horas (o servidor da Vercel roda em UTC). */
+export const BR_TZ = "America/Sao_Paulo";
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
@@ -44,13 +47,15 @@ export function formatKg(value: number | null | undefined) {
 export function formatDate(value: string | null | undefined) {
   if (!value) return "";
   // Datas puras (YYYY-MM-DD) são tratadas como locais para não "voltar um dia".
-  const d = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00`) : new Date(value);
-  return d.toLocaleDateString("pt-BR");
+  // Instantes (com hora) são mostrados no fuso de Brasília, não no do servidor (UTC na Vercel).
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return new Date(`${value}T12:00:00`).toLocaleDateString("pt-BR");
+  return new Date(value).toLocaleDateString("pt-BR", { timeZone: BR_TZ });
 }
 
 export function formatDateTime(value: string | null | undefined) {
   if (!value) return "";
   return new Date(value).toLocaleString("pt-BR", {
+    timeZone: BR_TZ,
     day: "2-digit",
     month: "2-digit",
     hour: "2-digit",
@@ -100,13 +105,14 @@ export function daysAgoIso(days: number) {
 /** "hoje", "ontem", "há 3 dias", ou a data (para mais de uma semana). */
 export function relativeDay(value: string | null | undefined) {
   if (!value) return "";
-  const d = new Date(value);
-  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((startOf(new Date()) - startOf(d)) / 86_400_000);
+  // Compara os dias no fuso de Brasília (o servidor roda em UTC).
+  const day = (ymd: string) => Date.UTC(Number(ymd.slice(0, 4)), Number(ymd.slice(5, 7)) - 1, Number(ymd.slice(8, 10)));
+  const date = toBRDate(value);
+  const diff = Math.round((day(todayBR()) - day(date)) / 86_400_000);
   if (diff <= 0) return "hoje";
   if (diff === 1) return "ontem";
   if (diff < 7) return `há ${diff} dias`;
-  return d.toLocaleDateString("pt-BR");
+  return formatDate(date);
 }
 
 /** Horas atrás (ISO), para janelas como "treino em andamento". */
@@ -127,12 +133,12 @@ export const PLAN_REMINDER_DAYS = 7;
 
 /** Data de hoje (AAAA-MM-DD) no fuso de Brasília, independente do servidor. */
 export function todayBR() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+  return new Intl.DateTimeFormat("en-CA", { timeZone: BR_TZ }).format(new Date());
 }
 
 /** Data (AAAA-MM-DD) de um instante, no fuso de Brasília. */
 export function toBRDate(iso: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(iso));
+  return new Intl.DateTimeFormat("en-CA", { timeZone: BR_TZ }).format(new Date(iso));
 }
 
 /**

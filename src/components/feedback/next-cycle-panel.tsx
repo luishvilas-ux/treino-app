@@ -57,7 +57,7 @@ export async function NextCyclePanel({
       <div className="flex flex-col gap-4 border-t border-sky-100 bg-surface p-3 text-sm sm:p-4">
         <p className="text-xs text-zinc-500">
           Feedback do ciclo “{previous?.plan.name ?? fb.plan_name}”
-          {fb.submitted_at && ` · enviado em ${formatDate(fb.submitted_at.slice(0, 10))}`} · autodeclarado pelo aluno
+          {fb.submitted_at && ` · enviado em ${formatDate(fb.submitted_at)}`} · autodeclarado pelo aluno
         </p>
 
         {a.has_pain && (
