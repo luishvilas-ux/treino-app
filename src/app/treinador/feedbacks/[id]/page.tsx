@@ -146,7 +146,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                 <p className="flex items-start gap-2 text-brand-800">
                   <CheckCircle2 className="mt-0.5 size-4 shrink-0" />
                   <span>
-                    Renovação concluída{fb.used_at ? ` em ${formatDate(fb.used_at.slice(0, 10))}` : ""}:{" "}
+                    Renovação concluída{fb.used_at ? ` em ${formatDate(fb.used_at)}` : ""}:{" "}
                     <Link href={`/treinador/fichas/${nextPlan.id}`} className="font-medium underline">
                       {nextPlan.name}
                     </Link>

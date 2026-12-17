@@ -283,7 +283,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                   <Link href={`/treinador/fichas/${f.next_plan_id}`} className="font-medium text-brand-700 hover:underline">
                     {planName.get(f.next_plan_id!) ?? "Nova ficha"}
                   </Link>
-                  {f.used_at && <span className="text-zinc-500">· {formatDate(f.used_at.slice(0, 10))}</span>}
+                  {f.used_at && <span className="text-zinc-500">· {formatDate(f.used_at)}</span>}
                 </li>
               ))}
             </ul>
