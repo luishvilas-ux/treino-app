@@ -13,6 +13,7 @@ import { feedbackAvailability } from "@/lib/feedback/core";
 import { getFeedbackSettings } from "@/lib/feedback/data";
 import { weekDays, weekStreaks } from "@/lib/progress/core";
 import { StudentOnboarding } from "@/components/onboarding/student-onboarding";
+import { FeedTeaser } from "@/components/feed/feed-teaser";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
@@ -302,6 +303,10 @@ async function StudentHome() {
           );
         })
       )}
+
+      <Suspense fallback={<Skeleton className="h-20 w-full rounded-xl" />}>
+        <FeedTeaser />
+      </Suspense>
 
       {finished.length > 0 && (
         <section className="flex flex-col gap-2">

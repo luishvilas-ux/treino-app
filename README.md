@@ -95,3 +95,12 @@ src/app/manifest.ts          → PWA (instalar na tela inicial); ícones em publ
 src/components/ui/           → componentes visuais reutilizáveis
 supabase/schema.sql          → tabelas, índices, triggers e políticas RLS
 ```
+
+## Feed da turma e compartilhar treino
+
+- **Ativar:** rode `supabase/migrations/008_feed.sql` no Supabase (SQL Editor → colar → Run). Para desfazer: `008_feed_down.sql` (os treinos não são apagados).
+- **Quem vê:** só os alunos do mesmo treinador que **escolherem participar** (menu "Feed"), e o treinador. Aparecem só os treinos concluídos depois de entrar.
+- **O que aparece:** nome, treino, dia, duração, quantidade de exercícios e séries e recordes. Nunca dores, observações, esforço, peso, medidas, fotos ou avaliações.
+- **Comentários e 🔥:** quem participa pode comentar e curtir. O autor e o dono do treino podem apagar o comentário, e o treinador pode apagar qualquer um e tirar alguém do feed. O dono recebe um aviso, sem o texto do comentário.
+- **Compartilhar:** no treino (Histórico) ou no feed, o botão gera uma imagem de Story (1080×1920) só do próprio treino. No celular, abre o menu do aparelho (Instagram, WhatsApp...). No computador, mostra a imagem para baixar.
+- Fonte da imagem: Geist (licença OFL, em `assets/fonts`).

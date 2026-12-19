@@ -2,13 +2,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronLeft, PartyPopper } from "lucide-react";
+import { ChevronLeft, PartyPopper, Share2 } from "lucide-react";
 import { requireAthlete } from "@/lib/dal";
 import { getLogDetail, LogDetail } from "@/components/workout/log-detail";
 import { ReactionCard } from "@/components/workout/reaction";
 import { getReaction } from "@/lib/reactions";
 import { getFinishQuote } from "@/lib/quotes";
 import { ListSkeleton } from "@/components/ui/skeleton";
+import { ShareWorkoutButton } from "@/components/feed/share-workout";
+import { shareText } from "@/lib/workout/share";
 
 export const metadata: Metadata = { title: "Treino realizado" };
 
@@ -63,6 +65,20 @@ async function StudentLog({
             </figure>
           )}
         </div>
+      )}
+      {data.log.finished_at && (
+        <ShareWorkoutButton
+          logId={data.log.id}
+          sessionName={data.log.session_name || "Treino"}
+          text={shareText({
+            sessionName: data.log.session_name,
+            minutes: Math.round((Date.parse(data.log.finished_at) - Date.parse(data.log.started_at)) / 60000),
+            sets: data.doneSets,
+            records: 0,
+          })}
+        >
+          <Share2 className="size-5" /> Compartilhar no Instagram ou WhatsApp
+        </ShareWorkoutButton>
       )}
       {reaction && reaction !== "unavailable" && <ReactionCard emoji={reaction.emoji} message={reaction.message} />}
       <LogDetail data={data} />

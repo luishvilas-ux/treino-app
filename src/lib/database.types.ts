@@ -739,6 +739,25 @@ export type Database = {
         };
         Relationships: [];
       };
+      feed_members: {
+        Row: { user_id: string; trainer_id: string; joined_at: string };
+        /** trainer_id e joined_at são preenchidos pelo banco. */
+        Insert: { user_id: string; trainer_id?: string; joined_at?: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      feed_comments: {
+        Row: { id: string; workout_log_id: string; author_id: string; body: string; created_at: string };
+        Insert: { id?: string; workout_log_id: string; author_id: string; body: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      feed_likes: {
+        Row: { workout_log_id: string; user_id: string; created_at: string };
+        Insert: { workout_log_id: string; user_id: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
     };
     Views: {
       last_exercise_loads: {
@@ -758,12 +777,44 @@ export type Database = {
         Args: { p_plan_id: string; p_target_student_id: string | null; p_new_name?: string | null };
         Returns: string;
       };
+      feed_posts: {
+        Args: { p_before?: string | null; p_limit?: number };
+        Returns: FeedPost[];
+      };
+      feed_comment_list: {
+        Args: { p_log: string };
+        Returns: FeedComment[];
+      };
     };
     Enums: {
       user_role: UserRole;
     };
     CompositeTypes: Record<string, never>;
   };
+};
+
+export type FeedPost = {
+  log_id: string;
+  author_id: string;
+  author_name: string;
+  session_name: string;
+  finished_at: string;
+  duration_min: number;
+  exercises: number;
+  sets_done: number;
+  records: number;
+  likes: number;
+  liked: boolean;
+  comments: number;
+  is_mine: boolean;
+};
+export type FeedComment = {
+  id: string;
+  author_id: string;
+  author_name: string;
+  body: string;
+  created_at: string;
+  can_delete: boolean;
 };
 
 type PublicTables = Database["public"]["Tables"];

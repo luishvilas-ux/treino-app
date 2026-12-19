@@ -2,19 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CircleUser, Dumbbell, History, Ruler, TrendingUp } from "lucide-react";
+import { CircleUser, Dumbbell, History, Ruler, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/aluno", label: "Treinos", icon: Dumbbell, exact: true },
-  { href: "/aluno/cargas", label: "Cargas", icon: TrendingUp },
+  { href: "/aluno/feed", label: "Feed", icon: Users },
   { href: "/aluno/avaliacao", label: "Corpo", icon: Ruler },
   { href: "/aluno/historico", label: "Histórico", icon: History },
   { href: "/aluno/perfil", label: "Perfil", icon: CircleUser },
 ] as const;
 
 // Páginas que abrem pelo Perfil continuam com "Perfil" destacado.
-const PROFILE_PAGES = ["/aluno/perfil", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
+const PROFILE_PAGES = ["/aluno/perfil", "/aluno/cargas", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
 
 // Treinador em "Meus treinos": sem "Corpo" (avaliações são do aluno).
 const TRAINER_ITEMS = ITEMS.filter((i) => i.href !== "/aluno/avaliacao");

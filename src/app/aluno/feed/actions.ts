@@ -1,0 +1,108 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireAthlete } from "@/lib/dal";
+import { dbErrorMessage, type ActionState } from "@/lib/action-state";
+import { uuid } from "@/lib/validation/common";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sendPush } from "@/lib/push";
+import { feedMissing } from "@/lib/feed";
+import type { FeedComment } from "@/lib/database.types";
+
+/*
+ * Ações do feed. Todas usam o cliente com RLS: o banco confere quem pode ver,
+ * curtir, comentar e apagar (migração 008).
+ */
+
+const MISSING = "O feed ainda não foi ativado. Rode a migração 008 no Supabase.";
+
+function fail(error: { code?: string; message?: string }): ActionState {
+  return { error: feedMissing(error.code) ? MISSING : dbErrorMessage(error) };
+}
+
+export async function joinFeed(): Promise<ActionState> {
+  const { profile, supabase } = await requireAthlete();
+  const { error } = await supabase.from("feed_members").insert({ user_id: profile.id });
+  if (error && error.code !== "23505") return fail(error);
+  revalidatePath("/aluno", "layout");
+  return { success: "Pronto! Seus próximos treinos vão aparecer no feed." };
+}
+
+export async function leaveFeed(): Promise<ActionState> {
+  const { profile, supabase } = await requireAthlete();
+  const { error } = await supabase.from("feed_members").delete().eq("user_id", profile.id);
+  if (error) return fail(error);
+  revalidatePath("/aluno", "layout");
+  return { success: "Você saiu do feed. Seus treinos não aparecem mais lá." };
+}
+
+/** Treinador tira alguém do feed do grupo. */
+export async function removeFromFeed(userId: string): Promise<ActionState> {
+  const { supabase, isTrainer } = await requireAthlete();
+  if (!isTrainer || !uuid.safeParse(userId).success) return { error: "Ação não permitida." };
+  const { error, count } = await supabase.from("feed_members").delete({ count: "exact" }).eq("user_id", userId);
+  if (error) return fail(error);
+  if (!count) return { error: "Essa pessoa não está no feed." };
+  revalidatePath("/aluno/feed");
+  return { success: "Removido do feed." };
+}
+
+export async function toggleLike(logId: string, like: boolean): Promise<ActionState> {
+  const { profile, supabase } = await requireAthlete();
+  if (!uuid.safeParse(logId).success) return { error: "Treino inválido." };
+  const { error } = like
+    ? await supabase.from("feed_likes").insert({ workout_log_id: logId, user_id: profile.id })
+    : await supabase.from("feed_likes").delete().eq("workout_log_id", logId).eq("user_id", profile.id);
+  if (error && error.code !== "23505") return fail(error);
+  return {};
+}
+
+export async function listComments(logId: string): Promise<FeedComment[]> {
+  const { supabase } = await requireAthlete();
+  if (!uuid.safeParse(logId).success) return [];
+  const { data } = await supabase.rpc("feed_comment_list", { p_log: logId });
+  return data ?? [];
+}
+
+export async function addComment(logId: string, text: string): Promise<ActionState & { comments?: FeedComment[] }> {
+  const { profile, supabase } = await requireAthlete();
+  const body = text.trim();
+  if (!uuid.safeParse(logId).success) return { error: "Treino inválido." };
+  if (!body) return { error: "Escreva um comentário." };
+  if (body.length > 300) return { error: "Use no máximo 300 caracteres." };
+
+  const { error } = await supabase.from("feed_comments").insert({ workout_log_id: logId, author_id: profile.id, body });
+  if (error) return fail(error);
+
+  // O aviso dentro do app é criado pelo banco. Aqui só o push, com texto genérico
+  // (o comentário em si não sai do app).
+  await pushCommentNotice(logId, profile.id, profile.full_name);
+  return { comments: await listComments(logId) };
+}
+
+export async function deleteComment(commentId: string, logId: string): Promise<ActionState & { comments?: FeedComment[] }> {
+  const { supabase } = await requireAthlete();
+  if (!uuid.safeParse(commentId).success || !uuid.safeParse(logId).success) return { error: "Comentário inválido." };
+  const { error, count } = await supabase.from("feed_comments").delete({ count: "exact" }).eq("id", commentId);
+  if (error) return fail(error);
+  if (!count) return { error: "Você não pode apagar este comentário." };
+  return { comments: await listComments(logId) };
+}
+
+async function pushCommentNotice(logId: string, authorId: string, authorName: string) {
+  try {
+    const db = createAdminClient();
+    const { data: log } = await db.from("workout_logs").select("student_id").eq("id", logId).maybeSingle();
+    if (!log || log.student_id === authorId) return;
+    const { data: prefs } = await db.from("notification_prefs").select("enabled").eq("user_id", log.student_id).maybeSingle();
+    if (prefs && !prefs.enabled) return;
+    const { data: subs } = await db.from("push_subscriptions").select("endpoint, p256dh, auth").eq("user_id", log.student_id);
+    const who = authorName.trim().split(/\s+/)[0] || "Alguém";
+    for (const sub of subs ?? []) {
+      const r = await sendPush(sub, { title: `${who} comentou no seu treino`, body: "Toque para ver no feed.", url: `/aluno/feed#t-${logId}`, tag: "feed_comment" });
+      if (r === "gone") await db.from("push_subscriptions").delete().eq("endpoint", sub.endpoint);
+    }
+  } catch {
+    console.error("[feed] falha ao enviar aviso de comentário");
+  }
+}
