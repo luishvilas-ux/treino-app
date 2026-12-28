@@ -290,7 +290,13 @@ export function WorkoutLogger({
     for (const ex of exercises) {
       const list = sets[ex.id];
       const i = list.findIndex((x) => !x.completed);
-      if (i >= 0) return `${ex.name}, série ${i + 1} de ${list.length}`;
+      if (i < 0) continue;
+      // "Supino reto, série 3 de 4 · 40 kg × 10" (carga/repetições já preenchidas na série).
+      const load = list[i].load.trim();
+      const reps = list[i].reps.trim();
+      const kg = load ? `${load.replace(".", ",")} kg` : "";
+      const target = kg && reps ? ` · ${kg} × ${reps}` : kg || reps ? ` · ${kg || `${reps} reps`}` : "";
+      return `${ex.name}, série ${i + 1} de ${list.length}${target}`.slice(0, 180);
     }
     return "";
   };

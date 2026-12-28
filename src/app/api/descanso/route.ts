@@ -31,7 +31,8 @@ const cancelSchema = z.object({ cancel: z.string().regex(/^[\w-]{6,80}$/) });
 export async function POST(request: NextRequest) {
   await connection();
   const profile = await getCurrentProfile();
-  if (!profile || profile.role !== "student") return new Response("Não autorizado", { status: 401 });
+  // Aluno, ou treinador ativo treinando em "Meus treinos".
+  if (!profile || (profile.role === "trainer" && !profile.is_active)) return new Response("Não autorizado", { status: 401 });
 
   let raw: unknown;
   try {
