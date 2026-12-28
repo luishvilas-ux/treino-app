@@ -106,3 +106,36 @@ async function pushCommentNotice(logId: string, authorId: string, authorName: st
     console.error("[feed] falha ao enviar aviso de comentário");
   }
 }
+
+// ----------------------------------------------------------------------------- desafios (migração 009)
+
+const CH_MISSING = "Os desafios ainda não foram ativados. Rode a migração 009 no Supabase.";
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+
+/** Treinador cria um desafio para a turma do feed (ex.: "Dezembro: 12 treinos"). */
+export async function createChallenge(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const { supabase, isTrainer } = await requireAthlete();
+  if (!isTrainer) return { error: "Só o treinador cria desafios." };
+  const title = String(formData.get("title") ?? "").trim();
+  const target = Number(formData.get("target"));
+  const starts_on = String(formData.get("starts_on") ?? "");
+  const ends_on = String(formData.get("ends_on") ?? "");
+  const show_ranking = formData.get("show_ranking") === "on";
+  if (title.length < 3 || title.length > 60) return { error: "Dê um nome de 3 a 60 letras ao desafio." };
+  if (!Number.isInteger(target) || target < 1 || target > 60) return { error: "A meta precisa ser de 1 a 60 treinos." };
+  if (!isoDate.test(starts_on) || !isoDate.test(ends_on) || ends_on < starts_on) return { error: "Confira as datas de início e fim." };
+  if ((Date.parse(ends_on) - Date.parse(starts_on)) / 86_400_000 > 92) return { error: "O desafio pode durar até 3 meses." };
+  const { error } = await supabase.from("feed_challenges").insert({ title, target, starts_on, ends_on, show_ranking });
+  if (error) return { error: feedMissing(error.code) ? CH_MISSING : dbErrorMessage(error) };
+  revalidatePath("/aluno/feed");
+  return { success: "Desafio criado! A turma já vê no feed." };
+}
+
+export async function deleteChallenge(id: string): Promise<ActionState> {
+  const { supabase, isTrainer } = await requireAthlete();
+  if (!isTrainer || !uuid.safeParse(id).success) return { error: "Não autorizado." };
+  const { error } = await supabase.from("feed_challenges").delete().eq("id", id);
+  if (error) return { error: feedMissing(error.code) ? CH_MISSING : dbErrorMessage(error) };
+  revalidatePath("/aluno/feed");
+  return { success: "Desafio apagado." };
+}

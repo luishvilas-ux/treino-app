@@ -104,3 +104,13 @@ supabase/schema.sql          → tabelas, índices, triggers e políticas RLS
 - **Comentários e 🔥:** quem participa pode comentar e curtir. O autor e o dono do treino podem apagar o comentário, e o treinador pode apagar qualquer um e tirar alguém do feed. O dono recebe um aviso, sem o texto do comentário.
 - **Compartilhar:** no treino (Histórico) ou no feed, o botão gera uma imagem de Story (1080×1920) só do próprio treino. No celular, abre o menu do aparelho (Instagram, WhatsApp...). No computador, mostra a imagem para baixar.
 - Fonte da imagem: Geist (licença OFL, em `assets/fonts`).
+
+## Metas, desafios e modo offline (migração 009)
+
+- **Metas do aluno** (`/aluno/metas`): até 4 metas, de frequência ("3× por semana") ou de carga ("60 kg no supino"), com anel de progresso no Início.
+- **Desafios da turma**: o treinador cria no Feed ("Dezembro: 12 treinos"). Só quem participa do feed vê e aparece no ranking (o ranking pode ser desligado). Só contam treinos feitos depois de entrar no feed.
+- Rode `supabase/migrations/009_metas_desafios.sql` no SQL Editor do Supabase. Para desfazer: `009_metas_desafios_down.sql`. Sem a migração, metas e desafios simplesmente não aparecem.
+- **Resumo semanal no WhatsApp**: no Início do treinador, "Mensagem para a turma" (cita pelo nome só quem participa do feed) e, em "Alunos sumidos", um botão para mandar mensagem particular.
+- **Instalar app**: botão de um toque no Android e passo a passo no iPhone (Início).
+- **Mini-gráfico**: no registro do treino, toque no nome do exercício para ver as últimas cargas.
+- **Offline**: o app guarda no aparelho a ficha, os treinos e o histórico recente; sem sinal, abre a última versão salva. Sair da conta apaga essas cópias.

@@ -23,7 +23,9 @@ export default function StudentLayout({ children }: LayoutProps<"/aluno">) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-5 pb-28 print:max-w-none print:p-0">{children}</main>
+      <main className="mx-auto w-full max-w-lg flex-1 px-4 pt-5 pb-28 print:max-w-none print:p-0">
+        {children}
+      </main>
 
       <OfflineSync />
       <Suspense fallback={<StudentNavStatic />}>
