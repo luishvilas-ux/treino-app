@@ -55,7 +55,9 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
           </Suspense>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-8 md:pb-12 print:max-w-none print:p-0">{children}</main>
+        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-6 pb-28 sm:px-6 md:px-8 md:pb-12 print:max-w-none print:p-0">
+          {children}
+        </main>
       </div>
 
       {/* Barra inferior (celular) */}

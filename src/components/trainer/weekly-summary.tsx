@@ -1,12 +1,15 @@
 import "server-only";
 import { cache } from "react";
 import Link from "next/link";
-import { CalendarRange, ChevronDown, Trophy, UserX } from "lucide-react";
+import { CalendarRange, ChevronDown, MessageCircle, Trophy, UserX } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Avatar } from "@/components/ui/avatar";
 import { daysAgoIso, formatKg, plural } from "@/lib/utils";
+import { whatsappLink } from "@/lib/invite";
+import { groupWeekMessage, missYouMessage } from "@/lib/weekly-message";
+import { WhatsAppTextButton } from "@/components/trainer/whatsapp-text";
 
 /** A partir de quantos dias sem treinar o aluno aparece como "sumido". */
 export const INACTIVE_DAYS = 7;
@@ -14,6 +17,9 @@ export const INACTIVE_DAYS = 7;
 type StudentWeek = {
   id: string;
   name: string;
+  phone: string | null;
+  /** Participa do feed (pode ser citado na mensagem para a turma). */
+  inFeed: boolean;
   createdAt: string;
   workouts: number;
   lastWorkout: string | null;
@@ -21,12 +27,12 @@ type StudentWeek = {
 };
 
 const getWeekData = cache(async (): Promise<StudentWeek[]> => {
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
   const since = daysAgoIso(120);
   const weekAgo = daysAgoIso(7);
 
-  const [{ data: students }, { data: logs }, { data: sets }] = await Promise.all([
-    supabase.from("profiles").select("id, full_name, created_at").eq("role", "student").eq("is_active", true).order("full_name"),
+  const [{ data: students }, { data: logs }, { data: sets }, { data: members }] = await Promise.all([
+    supabase.from("profiles").select("id, full_name, phone, created_at").eq("role", "student").eq("is_active", true).order("full_name"),
     supabase.from("workout_logs").select("student_id, finished_at").not("finished_at", "is", null).order("finished_at", { ascending: false }).limit(5000),
     supabase
       .from("set_logs")
@@ -35,11 +41,23 @@ const getWeekData = cache(async (): Promise<StudentWeek[]> => {
       .eq("completed", true)
       .not("load_kg", "is", null)
       .limit(10000),
+    // Sem a migração 008, vem erro e ninguém é citado pelo nome (só totais).
+    supabase.from("feed_members").select("user_id").eq("trainer_id", profile.id),
   ]);
+  const inFeed = new Set((members ?? []).map((m) => m.user_id));
 
   const byStudent = new Map<string, StudentWeek>();
   for (const s of students ?? []) {
-    byStudent.set(s.id, { id: s.id, name: s.full_name, createdAt: s.created_at, workouts: 0, lastWorkout: null, records: [] });
+    byStudent.set(s.id, {
+      id: s.id,
+      name: s.full_name,
+      phone: s.phone,
+      inFeed: inFeed.has(s.id),
+      createdAt: s.created_at,
+      workouts: 0,
+      lastWorkout: null,
+      records: [],
+    });
   }
   for (const l of logs ?? []) {
     const s = byStudent.get(l.student_id);
@@ -74,7 +92,7 @@ function daysSince(iso: string) {
 
 /** Alunos ativos sem treinar há INACTIVE_DAYS dias ou mais. */
 export async function InactiveStudents() {
-  const data = await getWeekData();
+  const [data, { profile }] = await Promise.all([getWeekData(), requireTrainer()]);
   const missing = data
     .map((s) => ({ ...s, days: daysSince(s.lastWorkout ?? s.createdAt), never: !s.lastWorkout }))
     .filter((s) => s.days >= INACTIVE_DAYS)
@@ -92,14 +110,24 @@ export async function InactiveStudents() {
       <CardContent className="p-0 sm:p-0">
         <ul className="divide-y divide-zinc-100">
           {missing.map((s) => (
-            <li key={s.id}>
-              <Link href={`/treinador/alunos/${s.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
+            <li key={s.id} className="flex items-center">
+              <Link href={`/treinador/alunos/${s.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-zinc-50 sm:px-5">
                 <Avatar name={s.name} id={s.id} size="sm" />
                 <span className="min-w-0 flex-1 truncate font-medium">{s.name}</span>
                 <Badge tone="danger" className="shrink-0">
                   {s.never ? `nunca treinou (cadastro há ${s.days} dias)` : `${s.days} dias sem treinar`}
                 </Badge>
               </Link>
+              <a
+                href={whatsappLink(missYouMessage(s.name, s.never ? null : s.days, profile.full_name), s.phone)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mr-2 flex size-10 shrink-0 items-center justify-center rounded-lg text-brand-700 hover:bg-brand-50 sm:mr-3"
+                aria-label={`Mandar mensagem no WhatsApp para ${s.name}`}
+                title="Mandar mensagem no WhatsApp"
+              >
+                <MessageCircle className="size-5" />
+              </a>
             </li>
           ))}
         </ul>
@@ -110,7 +138,7 @@ export async function InactiveStudents() {
 
 /** Quantos treinos cada aluno fez nos últimos 7 dias e quem bateu recorde de carga. */
 export async function WeeklySummary() {
-  const data = await getWeekData();
+  const [data, { profile }] = await Promise.all([getWeekData(), requireTrainer()]);
   if (!data.length) return null;
   const sorted = [...data].sort((a, b) => b.workouts - a.workouts || a.name.localeCompare(b.name));
   const total = data.reduce((n, s) => n + s.workouts, 0);
@@ -129,6 +157,16 @@ export async function WeeklySummary() {
         </p>
       </CardHeader>
       <CardContent className="p-0 sm:p-0">
+        <div className="border-b border-zinc-100 px-4 py-3 sm:px-5">
+          <WhatsAppTextButton
+            label="Mensagem para a turma"
+            title="Resumo para a turma"
+            text={groupWeekMessage(
+              data.map((s) => ({ name: s.name, workouts: s.workouts, records: s.records, public: s.inFeed })),
+              { trainerName: profile.full_name },
+            )}
+          />
+        </div>
         <WeekRows rows={active} />
         {idle.length > 0 && (
           <details className="group border-t border-zinc-100">

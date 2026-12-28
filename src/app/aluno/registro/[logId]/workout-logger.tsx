@@ -15,6 +15,9 @@ import { ActionForm } from "@/components/ui/action-form";
 import { VideoButton } from "@/components/workout/video-button";
 import { useFormAction } from "@/lib/use-form-action";
 import { fieldValue } from "@/lib/action-state";
+import { Confetti } from "@/components/motion/confetti";
+import { ExerciseTrend } from "@/components/workout/exercise-trend";
+import type { RecentLoad } from "@/lib/workout/trend";
 import { cn, formatKg, formatReps, formatRest } from "@/lib/utils";
 import { GroupBanner, TechniqueHint, groupCardClass } from "@/components/workout/technique-info";
 import type { GroupInfo } from "@/lib/techniques";
@@ -43,6 +46,8 @@ export type LoggerExercise = {
   suggestion: LoadSuggestion | null;
   /** Maior carga já registrada neste exercício (treinos anteriores), para avisar recorde. */
   bestLoad: number | null;
+  /** Maior carga de cada um dos últimos treinos (mais antigo → mais novo), para o mini-gráfico. */
+  recent: RecentLoad[];
   /** id do exercício (catálogo), para recordes. */
   exerciseId: string | null;
   savedSets: ({ load: number | null; reps: number | null; completed: boolean } | null)[];
@@ -282,6 +287,7 @@ export function WorkoutLogger({
   const beeped = useRef(false);
   const online = useOnline();
   const [toast, setToast] = useState<string | null>(null);
+  const [confetti, setConfetti] = useState(0);
   const best = useRef(new Map(exercises.map((e) => [e.id, e.bestLoad ?? 0])));
   useWakeLock();
 
@@ -443,6 +449,7 @@ export function WorkoutLogger({
       const prevBest = best.current.get(ex.id) ?? 0;
       if (load !== null && prevBest > 0 && load > prevBest) {
         setToast(`🏆 Novo recorde no ${ex.name}: ${formatKg(load)} (antes ${formatKg(prevBest)})`);
+        setConfetti((n) => n + 1);
         navigator.vibrate?.([80, 60, 80]);
       }
       if (load !== null && load > prevBest) best.current.set(ex.id, load);
@@ -578,7 +585,7 @@ export function WorkoutLogger({
                     </button>
                   )}
                 </p>
-                <h2 className="text-base font-semibold leading-snug">{ex.name}</h2>
+                <ExerciseTrend name={ex.name} recent={ex.recent} />
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
                   <Badge>
                     {ex.sets} × {formatReps(ex.repsMin, ex.repsMax)}
@@ -656,7 +663,7 @@ export function WorkoutLogger({
                       ) : s.queued ? (
                         <CloudOff className="size-5" aria-label="guardada no celular" />
                       ) : (
-                        <Check className="size-6" strokeWidth={3} />
+                        <Check className={cn("size-6", s.completed && "motion-pop")} strokeWidth={3} />
                       )}
                     </button>
                   </div>
@@ -751,8 +758,9 @@ export function WorkoutLogger({
         queuedCount={queuedCount}
       />
 
+      {confetti > 0 && toast?.startsWith("🏆") && <Confetti key={confetti} />}
       {toast && (
-        <div role="status" className="fixed inset-x-4 top-20 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
+        <div role="status" className="motion-fade-down fixed inset-x-4 top-20 z-40 mx-auto flex max-w-md items-center gap-2 rounded-xl bg-zinc-900 px-4 py-3 text-sm font-medium text-white shadow-lg">
           <Trophy className="size-5 shrink-0 text-amber-400" />
           <span className="flex-1">{toast}</span>
         </div>

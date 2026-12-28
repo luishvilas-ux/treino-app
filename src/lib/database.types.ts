@@ -758,6 +758,45 @@ export type Database = {
         Update: Record<string, never>;
         Relationships: [];
       };
+      student_goals: {
+        Row: {
+          id: string;
+          student_id: string;
+          kind: GoalKind;
+          target: number;
+          exercise_id: string | null;
+          exercise_name: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          kind: GoalKind;
+          target: number;
+          exercise_id?: string | null;
+          exercise_name?: string | null;
+          created_by?: string;
+        };
+        Update: { target?: number; exercise_id?: string | null; exercise_name?: string | null };
+        Relationships: [];
+      };
+      feed_challenges: {
+        Row: {
+          id: string;
+          trainer_id: string;
+          title: string;
+          target: number;
+          starts_on: string;
+          ends_on: string;
+          show_ranking: boolean;
+          created_at: string;
+        };
+        /** trainer_id é preenchido pelo banco (quem cria). */
+        Insert: { id?: string; title: string; target: number; starts_on: string; ends_on: string; show_ranking?: boolean };
+        Update: { title?: string; target?: number; starts_on?: string; ends_on?: string; show_ranking?: boolean };
+        Relationships: [];
+      };
     };
     Views: {
       last_exercise_loads: {
@@ -785,6 +824,10 @@ export type Database = {
         Args: { p_log: string };
         Returns: FeedComment[];
       };
+      challenge_board: {
+        Args: { p_challenge: string };
+        Returns: ChallengeRow[];
+      };
     };
     Enums: {
       user_role: UserRole;
@@ -792,6 +835,10 @@ export type Database = {
     CompositeTypes: Record<string, never>;
   };
 };
+
+export type GoalKind = "weekly_workouts" | "exercise_load";
+
+export type ChallengeRow = { user_id: string; full_name: string; workouts: number; is_me: boolean };
 
 export type FeedPost = {
   log_id: string;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import type { Metadata } from "next";
 import { requireAthlete } from "@/lib/dal";
-import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads, ownedSession } from "@/lib/student-data";
+import { getLastLoads, getLoadSuggestions, getSessionWithExercises, getBestLoads, getRecentLoads, ownedSession } from "@/lib/student-data";
 import { Card } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { WorkoutSkeleton } from "@/components/ui/skeleton";
@@ -48,7 +48,7 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
   }
 
   const exerciseIds = session.exercises.map((e) => e.exercise?.id).filter(Boolean) as string[];
-  const [{ data: savedSets }, lastLoads, suggestions, bestLoads] = await Promise.all([
+  const [{ data: savedSets }, lastLoads, suggestions, bestLoads, recentLoads] = await Promise.all([
     supabase
       .from("set_logs")
       .select("session_exercise_id, set_number, load_kg, reps_done, completed")
@@ -60,6 +60,7 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       session.exercises.map((e) => ({ exerciseId: e.exercise?.id ?? null, sets: e.sets, repsMin: e.reps_min, repsMax: e.reps_max })),
     ),
     getBestLoads(supabase, profile.id, exerciseIds, log.id),
+    getRecentLoads(supabase, profile.id, exerciseIds, log.id),
   ]);
 
   const groups = computeGroups(session.exercises);
@@ -85,6 +86,7 @@ async function WorkoutLogLoader({ params }: { params: Promise<{ logId: string }>
       lastLoad: last ? { load: last.load_kg, reps: last.reps_done } : null,
       exerciseId: item.exercise?.id ?? null,
       bestLoad: (item.exercise && bestLoads.get(item.exercise.id)) ?? null,
+      recent: (item.exercise && recentLoads.get(item.exercise.id)) || [],
       savedSets: Array.from({ length: setCount }, (_, i) => {
         const s = saved.find((x) => x.set_number === i + 1);
         return s ? { load: s.load_kg, reps: s.reps_done, completed: s.completed } : null;

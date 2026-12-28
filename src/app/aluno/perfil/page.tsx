@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { Bell, ChevronRight, FileBarChart, LayoutDashboard, LogOut, Medal, Ruler, TrendingUp } from "lucide-react";
+import { Bell, ChevronRight, FileBarChart, LayoutDashboard, LogOut, Medal, Ruler, Target, TrendingUp } from "lucide-react";
 import { requireAthlete } from "@/lib/dal";
 import { signOut } from "@/app/auth/actions";
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { ListSkeleton } from "@/components/ui/skeleton";
 export const metadata: Metadata = { title: "Perfil" };
 
 const LINKS = [
+  { href: "/aluno/metas", label: "Metas", hint: "Frequência e cargas que você quer bater", icon: Target },
   { href: "/aluno/conquistas", label: "Conquistas", hint: "Sequências e recordes", icon: Medal },
   { href: "/aluno/relatorio", label: "Relatório do mês", hint: "Seu resumo para compartilhar", icon: FileBarChart },
   { href: "/aluno/cargas", label: "Minhas cargas", hint: "Evolução por exercício", icon: TrendingUp },

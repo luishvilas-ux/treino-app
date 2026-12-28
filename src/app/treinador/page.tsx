@@ -1,3 +1,4 @@
+import { InstallPrompt } from "@/components/pwa/install-prompt";
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
@@ -21,6 +22,7 @@ export const metadata: Metadata = { title: "Início" };
 export default function TrainerHomePage() {
   return (
     <>
+      <InstallPrompt />
       <PageHeader
         title="Início"
         description="Resumo dos seus alunos e treinos."

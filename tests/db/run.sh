@@ -59,3 +59,15 @@ AFTER=$($Q -d treino -A -t -c "select count(*) from workout_logs")
 echo "reversão 008: treinos antes=$LOGS depois=$AFTER"
 $Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/008_feed.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 008"; cat /tmp/treino-err.log; exit 1; }
 echo "008: reversão e reaplicação OK"
+
+# Metas e desafios (009): aplicada 2x (idempotente; a reversão da 008 tirou os desafios)
+for i in 1 2; do $Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/009_metas_desafios.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO em 009"; cat /tmp/treino-err.log; exit 1; }; done
+$Q -d treino -q -f "$DIR"/goals-challenges-rls.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO no teste de metas/desafios"; cat /tmp/treino-err.log; exit 1; }
+echo "metas e desafios (009):"
+$Q -d treino -A -t -F ' | ' -c "select 'FALHA', test, coalesce(detail,'') from _results where not ok order by n" -c "select 'passou=' || count(*) filter (where ok) || ' falhou=' || count(*) filter (where not ok) from _results"
+LOGS=$($Q -d treino -A -t -c "select count(*) from workout_logs")
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/009_metas_desafios_down.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO na reversão 009"; cat /tmp/treino-err.log; exit 1; }
+AFTER=$($Q -d treino -A -t -c "select count(*) from workout_logs")
+echo "reversão 009: treinos antes=$LOGS depois=$AFTER"
+$Q -d treino -v ON_ERROR_STOP=1 -q -f "$ROOT"/supabase/migrations/009_metas_desafios.sql >/dev/null 2>/tmp/treino-err.log || { echo "ERRO ao reaplicar 009"; cat /tmp/treino-err.log; exit 1; }
+echo "009: reversão e reaplicação OK"

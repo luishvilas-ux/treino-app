@@ -14,7 +14,7 @@ const ITEMS = [
 ] as const;
 
 // Páginas que abrem pelo Perfil continuam com "Perfil" destacado.
-const PROFILE_PAGES = ["/aluno/perfil", "/aluno/cargas", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
+const PROFILE_PAGES = ["/aluno/perfil", "/aluno/metas", "/aluno/cargas", "/aluno/conquistas", "/aluno/relatorio", "/aluno/notificacoes"];
 
 // Treinador em "Meus treinos": sem "Corpo" (avaliações são do aluno).
 const TRAINER_ITEMS = ITEMS.filter((i) => i.href !== "/aluno/avaliacao");

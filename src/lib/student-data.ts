@@ -1,6 +1,7 @@
 import "server-only";
 import type { requireStudent } from "@/lib/dal";
 import { loadAdvice, type LoadAdvice } from "@/lib/progress/load-advice";
+import type { RecentLoad } from "@/lib/workout/trend";
 
 type Supabase = Awaited<ReturnType<typeof requireStudent>>["supabase"];
 
@@ -115,4 +116,50 @@ export function ownedSession<T extends { plan: { student_id: string | null; is_a
   userId: string,
 ): session is T {
   return !!session && session.plan?.student_id === userId && session.plan.is_active;
+}
+
+
+/**
+ * Evolução recente de cada exercício: maior carga de cada um dos últimos `limit`
+ * treinos concluídos (do mais antigo para o mais novo), sem contar o treino atual.
+ */
+export async function getRecentLoads(
+  supabase: Supabase,
+  studentId: string,
+  exerciseIds: string[],
+  excludeLogId: string,
+  limit = 8,
+) {
+  const map = new Map<string, RecentLoad[]>();
+  if (exerciseIds.length === 0) return map;
+  const { data } = await supabase
+    .from("set_logs")
+    .select("exercise_id, load_kg, reps_done, workout_log_id, log:workout_logs!inner(student_id, finished_at)")
+    .eq("log.student_id", studentId)
+    .not("log.finished_at", "is", null)
+    .in("exercise_id", exerciseIds)
+    .eq("completed", true)
+    .neq("workout_log_id", excludeLogId)
+    .not("load_kg", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1500);
+  const byKey = new Map<string, Map<string, RecentLoad>>();
+  for (const row of data ?? []) {
+    const log = (Array.isArray(row.log) ? row.log[0] : row.log) as { finished_at: string | null } | null;
+    if (!row.exercise_id || !log?.finished_at || row.load_kg == null) continue;
+    const logs = byKey.get(row.exercise_id) ?? new Map<string, RecentLoad>();
+    const load = Number(row.load_kg);
+    const cur = logs.get(row.workout_log_id);
+    if (!cur) logs.set(row.workout_log_id, { date: log.finished_at, load, reps: row.reps_done });
+    else if (load > cur.load || (load === cur.load && (row.reps_done ?? 0) > (cur.reps ?? 0))) {
+      cur.load = load;
+      cur.reps = row.reps_done;
+    }
+    byKey.set(row.exercise_id, logs);
+  }
+  for (const [id, logs] of byKey) {
+    const list = [...logs.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, limit).reverse();
+    map.set(id, list);
+  }
+  return map;
 }

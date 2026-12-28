@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { FeedPostCard } from "@/components/feed/post-card";
 import { JoinFeedButton, LeaveFeedButton, RemoveMemberButton } from "@/components/feed/feed-buttons";
+import { Challenges } from "@/components/feed/challenges";
 
 export const metadata: Metadata = { title: "Feed da turma" };
 
@@ -56,6 +57,7 @@ async function Feed({ searchParams }: { searchParams: Promise<Record<string, str
 
   return (
     <>
+      {!before && <Challenges supabase={supabase} isTrainer={isTrainer} />}
       {posts.length === 0 ? (
         <EmptyState
           icon={MessageCircle}

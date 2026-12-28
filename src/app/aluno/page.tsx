@@ -14,6 +14,9 @@ import { getFeedbackSettings } from "@/lib/feedback/data";
 import { weekDays, weekStreaks } from "@/lib/progress/core";
 import { StudentOnboarding } from "@/components/onboarding/student-onboarding";
 import { FeedTeaser } from "@/components/feed/feed-teaser";
+import { OfflineWarmup } from "@/components/pwa/offline-pages";
+import { InstallPrompt } from "@/components/pwa/install-prompt";
+import { GoalsCard } from "@/components/goals/goals-card";
 
 export const metadata: Metadata = { title: "Meus treinos" };
 
@@ -122,8 +125,18 @@ async function StudentHome() {
   };
   const nextSession = plans?.[0] ? nextOf(plans[0]) : undefined;
 
+  // Para abrir sem internet: Início, histórico, fichas, treinos e os últimos registros.
+  const offlineUrls = [
+    "/aluno",
+    "/aluno/historico",
+    ...(plans ?? []).flatMap((p) => [`/aluno/ficha/${p.id}`, ...p.sessions.map((x) => `/aluno/treino/${x.id}`)]),
+    ...finished.slice(0, 3).map((l) => `/aluno/historico/${l.id}`),
+  ];
+
   return (
     <div className="flex flex-col gap-6">
+      <OfflineWarmup urls={offlineUrls} />
+      <InstallPrompt className="-mb-2" />
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}! 💪</h1>
         <p className="text-zinc-500">{openLog ? "Seu treino está em andamento." : "Bora treinar hoje?"}</p>
@@ -183,6 +196,10 @@ async function StudentHome() {
           )}
         </Card>
       )}
+
+      <Suspense fallback={<Skeleton className="h-20 w-full rounded-xl" />}>
+        <GoalsCard />
+      </Suspense>
 
       {openLog && (
         <Card className="border-brand-600 bg-brand-50 p-4">
