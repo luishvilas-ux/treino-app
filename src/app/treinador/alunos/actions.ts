@@ -82,6 +82,9 @@ export async function createStudent(_prev: ActionState, formData: FormData): Pro
     return { error: dbErrorMessage(profileError) };
   }
 
+  // Anamnese pendente para o aluno responder ao entrar (se o módulo ainda não está no banco, ignora).
+  await admin.from("student_questionnaires").insert({ student_id: data.user.id, trainer_id: trainer.id, kind: "anamnese" });
+
   revalidateStudents();
   redirect(`/treinador/alunos/${data.user.id}?criado=1`);
 }

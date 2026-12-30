@@ -31,6 +31,8 @@ export function inviteMessage(opts: {
       ? `   Senha: ${opts.password}`
       : "   Senha: a que eu te passei (se esqueceu, toque em \"Esqueci minha senha\")",
     "",
+    "3. Ao entrar, responda o questionário rápido que aparece na tela inicial: é com ele que eu monto o seu treino.",
+    "",
     "Dica: no celular, adicione o app à tela inicial para abrir com um toque. 💪",
   ];
   return lines.join("\n");

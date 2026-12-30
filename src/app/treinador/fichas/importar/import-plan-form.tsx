@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { Check, ClipboardCopy, ClipboardPaste } from "lucide-react";
 import { fieldValue } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
@@ -16,24 +17,37 @@ type StudentOption = { id: string; full_name: string; is_active: boolean; goal: 
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
 
+export type QuestionnaireInfo = { id: string; label: string; text: string; sessions: number | null; minutes: number | null };
+
 export function ImportPlanForm({
   students,
   library,
+  questionnaires,
   defaultStudentId,
 }: {
   students: StudentOption[];
   library: string[];
+  questionnaires: Record<string, QuestionnaireInfo>;
   defaultStudentId?: string;
 }) {
   const [state, formAction] = useFormAction(importPlanFromClaude);
   const fe = state.fieldErrors ?? {};
   const [studentId, setStudentId] = useState(fieldValue(state, "student_id", defaultStudentId));
-  const [sessions, setSessions] = useState(3);
+  const initialQ = questionnaires[studentId];
+  const [sessions, setSessions] = useState(initialQ?.sessions ?? 3);
   const [level, setLevel] = useState<keyof typeof LEVELS>("intermediario");
-  const [minutes, setMinutes] = useState(60);
+  const [minutes, setMinutes] = useState(initialQ?.minutes ?? 60);
   const [extra, setExtra] = useState("");
   const [copied, setCopied] = useState(false);
   const student = students.find((s) => s.id === studentId);
+  const questionnaire = questionnaires[studentId];
+
+  function pickStudent(id: string) {
+    setStudentId(id);
+    const q = questionnaires[id];
+    if (q?.sessions) setSessions(q.sessions);
+    if (q?.minutes) setMinutes(q.minutes);
+  }
 
   // O pedido nunca leva nome, e-mail ou telefone do aluno.
   const prompt = useMemo(() => {
@@ -47,6 +61,9 @@ export function ImportPlanForm({
       `- Nível: ${LEVELS[level]}`,
       `- Tempo por treino: cerca de ${minutes} minutos`,
     ];
+    if (questionnaire) {
+      lines.push("", `RESPOSTAS DO ALUNO NO QUESTIONÁRIO (${questionnaire.label})`, questionnaire.text);
+    }
     if (extra.trim()) lines.push("", "INSTRUÇÕES ADICIONAIS", extra.trim());
     lines.push(
       "",
@@ -66,7 +83,7 @@ export function ImportPlanForm({
       IMPORT_EXAMPLE,
     );
     return lines.join("\n");
-  }, [student, sessions, level, minutes, extra, library]);
+  }, [student, questionnaire, sessions, level, minutes, extra, library]);
 
   async function copyPrompt() {
     try {
@@ -81,6 +98,7 @@ export function ImportPlanForm({
   return (
     <form action={formAction} className="flex flex-col gap-6" noValidate>
       <FormMessage state={state.error ? state : undefined} />
+      {questionnaire && <input type="hidden" name="questionnaire_id" value={questionnaire.id} />}
 
       <section className="flex flex-col gap-4">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
@@ -89,7 +107,7 @@ export function ImportPlanForm({
         </h2>
 
         <Field label="Aluno" htmlFor="student_id" error={fe.student_id}>
-          <Select id="student_id" name="student_id" value={studentId} onChange={(e) => setStudentId(e.target.value)} required>
+          <Select id="student_id" name="student_id" value={studentId} onChange={(e) => pickStudent(e.target.value)} required>
             <option value="" disabled>
               Selecione o aluno
             </option>
@@ -101,6 +119,21 @@ export function ImportPlanForm({
             ))}
           </Select>
         </Field>
+
+        {questionnaire ? (
+          <p className="rounded-lg bg-brand-50 p-3 text-sm text-brand-800">
+            Usando as respostas do questionário ({questionnaire.label}). Elas entram no pedido abaixo.
+          </p>
+        ) : (
+          student && (
+            <p className="text-xs text-zinc-500">
+              Este aluno não tem questionário respondido.{" "}
+              <Link href={`/treinador/alunos/${student.id}/questionario`} className="text-brand-700 hover:underline">
+                Enviar um questionário
+              </Link>
+            </p>
+          )
+        )}
 
         <div className="grid grid-cols-3 gap-3">
           <Field label="Sessões" htmlFor="sessions">

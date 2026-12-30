@@ -758,6 +758,28 @@ export type Database = {
         Update: Record<string, never>;
         Relationships: [];
       };
+      student_questionnaires: {
+        Row: {
+          id: string;
+          student_id: string;
+          trainer_id: string;
+          kind: "anamnese" | "nova_ficha";
+          status: "pendente" | "respondido" | "usado";
+          answers: Record<string, string | string[]>;
+          requested_at: string;
+          answered_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          trainer_id: string;
+          kind: "anamnese" | "nova_ficha";
+          status?: "pendente" | "respondido" | "usado";
+          answers?: Record<string, string | string[]>;
+        };
+        Update: { status?: "pendente" | "respondido" | "usado"; answers?: Record<string, string | string[]> };
+        Relationships: [];
+      };
       student_goals: {
         Row: {
           id: string;

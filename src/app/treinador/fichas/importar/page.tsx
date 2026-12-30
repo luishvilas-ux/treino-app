@@ -6,7 +6,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { ImportPlanForm } from "./import-plan-form";
+import { KIND_LABEL, answersToText, type Answers } from "@/lib/questionnaire/core";
+import { ImportPlanForm, type QuestionnaireInfo } from "./import-plan-form";
 
 export const metadata: Metadata = { title: "Importar ficha do Claude" };
 
@@ -30,7 +31,7 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
   const { aluno } = await searchParams;
   const { supabase } = await requireTrainer();
 
-  const [{ data: students }, { data: library }] = await Promise.all([
+  const [{ data: students }, { data: library }, { data: answered }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, is_active, goal, notes")
@@ -38,7 +39,29 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
       .order("is_active", { ascending: false })
       .order("full_name"),
     supabase.from("exercises").select("name").eq("is_archived", false).order("name"),
+    // Questionários respondidos e ainda não usados (se a tabela não existe, vem vazio).
+    supabase
+      .from("student_questionnaires")
+      .select("id, student_id, kind, answers")
+      .eq("status", "respondido")
+      .order("requested_at", { ascending: false }),
   ]);
+
+  // O mais recente de cada aluno.
+  const questionnaires: Record<string, QuestionnaireInfo> = {};
+  for (const q of answered ?? []) {
+    if (questionnaires[q.student_id]) continue;
+    const a = q.answers as Answers;
+    const days = Number(a.dias_semana);
+    const minutes = Number(a.minutos);
+    questionnaires[q.student_id] = {
+      id: q.id,
+      label: KIND_LABEL[q.kind],
+      text: answersToText(q.kind, a),
+      sessions: days >= 1 && days <= 6 ? days : null,
+      minutes: [30, 45, 60, 75, 90].includes(minutes) ? minutes : null,
+    };
+  }
 
   if (!students?.length) {
     return (
@@ -59,6 +82,7 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
         <ImportPlanForm
           students={students}
           library={(library ?? []).map((e) => e.name)}
+          questionnaires={questionnaires}
           defaultStudentId={students.some((s) => s.id === aluno) ? aluno : undefined}
         />
       </CardContent>

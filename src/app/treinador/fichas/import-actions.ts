@@ -12,15 +12,16 @@ import { ImportedPlan, extractJson, toMuscleGroup } from "@/lib/ai/import-plan";
 const schema = z.object({
   student_id: uuid.or(z.literal("")).refine((v) => v !== "", "Escolha o aluno."),
   plan_json: z.string().trim().min(2, "Cole a ficha gerada no Claude."),
+  questionnaire_id: z.string().optional(),
 });
 
 /** Importa uma ficha gerada no Claude (JSON colado) como rascunho inativo para revisão. */
 export async function importPlanFromClaude(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const { profile, supabase } = await requireTrainer();
 
-  const parsed = schema.safeParse(formToObject(formData, ["student_id", "plan_json"]));
+  const parsed = schema.safeParse(formToObject(formData, ["student_id", "plan_json", "questionnaire_id"]));
   if (!parsed.success) return zodToState(parsed.error);
-  const { student_id, plan_json } = parsed.data;
+  const { student_id, plan_json, questionnaire_id } = parsed.data;
   const allowNew = formData.get("allow_new") === "on";
 
   let raw: ImportedPlan;
@@ -71,6 +72,16 @@ export async function importPlanFromClaude(_prev: ActionState, formData: FormDat
     fallbackName: "Ficha importada do Claude",
   });
   if ("error" in saved) return { error: saved.error };
+
+  // Se a ficha partiu de um questionário respondido, marca como usado.
+  if (questionnaire_id && uuid.safeParse(questionnaire_id).success) {
+    await supabase
+      .from("student_questionnaires")
+      .update({ status: "usado" })
+      .eq("id", questionnaire_id)
+      .eq("student_id", student.id)
+      .eq("status", "respondido");
+  }
 
   revalidatePath("/treinador", "layout");
   const missing = saved.skipped.length ? `&faltou=${saved.skipped.length}` : "";

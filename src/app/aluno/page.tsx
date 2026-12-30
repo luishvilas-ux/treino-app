@@ -106,6 +106,18 @@ async function StudentHome() {
   const doneByPlan = new Map<string, number>();
   for (const l of planLogs ?? []) if (l.plan_id) doneByPlan.set(l.plan_id, (doneByPlan.get(l.plan_id) ?? 0) + 1);
 
+  // Questionário pendente (se a tabela ainda não existe no banco, simplesmente não aparece).
+  const { data: pendingQuestionnaires } = isTrainer
+    ? { data: null }
+    : await supabase
+        .from("student_questionnaires")
+        .select("id, kind")
+        .eq("student_id", profile.id)
+        .eq("status", "pendente")
+        .order("requested_at", { ascending: false })
+        .limit(1);
+  const pendingQuestionnaire = pendingQuestionnaires?.[0];
+
   const allLogs = logs ?? [];
   const cutoff = hoursAgoIso(12);
   const openLog = allLogs.find((l) => !l.finished_at && l.started_at >= cutoff);
@@ -141,6 +153,22 @@ async function StudentHome() {
         <h1 className="text-2xl font-bold tracking-tight">Olá, {firstName}! 💪</h1>
         <p className="text-zinc-500">{openLog ? "Seu treino está em andamento." : "Bora treinar hoje?"}</p>
       </div>
+
+      {pendingQuestionnaire && (
+        <Link
+          href={`/aluno/questionario/${pendingQuestionnaire.id}`}
+          className="flex items-center gap-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm"
+        >
+          <ClipboardList className="size-5 shrink-0 text-brand-700" />
+          <span className="flex-1">
+            <span className="block font-semibold text-zinc-900">
+              {pendingQuestionnaire.kind === "anamnese" ? "Responda seu questionário inicial" : "Responda o questionário da sua nova ficha"}
+            </span>
+            <span className="text-zinc-600">Seu treinador precisa dele para montar seu treino. Leva poucos minutos.</span>
+          </span>
+          <ChevronRight className="size-4 text-zinc-400" />
+        </Link>
+      )}
 
       {!isTrainer && <StudentOnboarding hasWorkout={(recentDays ?? []).length > 0 || finished.length > 0} />}
 

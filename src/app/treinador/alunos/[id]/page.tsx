@@ -185,6 +185,9 @@ async function StudentDetail({
                 <Link href={`/treinador/alunos/${id}/cargas`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                   <TrendingUp /> Evolução de cargas
                 </Link>
+                <Link href={`/treinador/alunos/${id}/questionario`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <ClipboardList /> Questionários
+                </Link>
                 <Link href={`/treinador/alunos/${id}/feedback`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                   <MessageSquareHeart /> Feedback e evolução
                 </Link>
