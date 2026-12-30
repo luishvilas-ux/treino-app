@@ -13,7 +13,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { importPlanFromClaude, saveClaudeUrl } from "../import-actions";
 
-type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null };
+type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null; isSelf?: boolean };
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
 
@@ -142,7 +142,7 @@ export function ImportPlanForm({
             {students.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.full_name}
-                {!s.is_active ? " (inativo)" : ""}
+                {!s.is_active && !s.isSelf ? " (inativo)" : ""}
               </option>
             ))}
           </Select>
@@ -153,14 +153,17 @@ export function ImportPlanForm({
             Usando as respostas do questionário ({questionnaire.label}). Elas entram no pedido abaixo.
           </p>
         ) : (
-          student && (
+          student &&
+          (student.isSelf ? (
+            <p className="text-xs text-zinc-500">Para você, descreva objetivo, lesões e rotina em &quot;Instruções adicionais&quot; abaixo.</p>
+          ) : (
             <p className="text-xs text-zinc-500">
               Este aluno não tem questionário respondido.{" "}
               <Link href={`/treinador/alunos/${student.id}/questionario`} className="text-brand-700 hover:underline">
                 Enviar um questionário
               </Link>
             </p>
-          )
+          ))
         )}
 
         <div className="grid grid-cols-3 gap-3">

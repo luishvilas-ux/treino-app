@@ -32,10 +32,11 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
   const { supabase, profile } = await requireTrainer();
 
   const [{ data: students }, { data: library }, { data: answered }, { data: settings }] = await Promise.all([
+    // Alunos do treinador + o próprio treinador ("Eu (meus treinos)").
     supabase
       .from("profiles")
       .select("id, full_name, is_active, goal, notes")
-      .eq("role", "student")
+      .or(`role.eq.student,id.eq.${profile.id}`)
       .order("is_active", { ascending: false })
       .order("full_name"),
     supabase.from("exercises").select("name").eq("is_archived", false).order("name"),
@@ -64,7 +65,12 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
     };
   }
 
-  if (!students?.length) {
+  const options = [
+    ...(students ?? []).filter((s) => s.id === profile.id).map((s) => ({ ...s, full_name: "Eu (meus treinos)", isSelf: true })),
+    ...(students ?? []).filter((s) => s.id !== profile.id).map((s) => ({ ...s, isSelf: false })),
+  ];
+
+  if (!options.some((s) => !s.isSelf) && !options.length) {
     return (
       <Card>
         <CardContent className="flex flex-col items-start gap-3 text-sm">
@@ -81,11 +87,11 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
     <Card>
       <CardContent>
         <ImportPlanForm
-          students={students}
+          students={options}
           library={(library ?? []).map((e) => e.name)}
           questionnaires={questionnaires}
           claudeUrl={settings?.claude_url ?? ""}
-          defaultStudentId={students.some((s) => s.id === aluno) ? aluno : undefined}
+          defaultStudentId={options.some((s) => s.id === aluno) ? aluno : undefined}
         />
       </CardContent>
     </Card>
