@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ListSkeleton } from "@/components/ui/skeleton";
-import { cn, getYouTubeId } from "@/lib/utils";
+import { MUSCLE_GROUPS, cn, getYouTubeId } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Exercícios" };
 
@@ -62,7 +62,12 @@ async function ExerciseLibrary({ searchParams }: { searchParams: Promise<Search>
     .order("name");
 
   const exercises = all ?? [];
-  const groups = Array.from(new Set(exercises.map((e) => e.muscle_group))).sort((a, b) => a.localeCompare(b, "pt-BR"));
+  // Grupos na ordem do corpo (Peito, Costas, Ombros...), os fora da lista no fim por ordem alfabética.
+  const rank = (g: string) => {
+    const i = (MUSCLE_GROUPS as readonly string[]).indexOf(g);
+    return i === -1 ? MUSCLE_GROUPS.length : i;
+  };
+  const groups = Array.from(new Set(exercises.map((e) => e.muscle_group))).sort((a, b) => rank(a) - rank(b) || a.localeCompare(b, "pt-BR"));
   const term = q.trim().toLocaleLowerCase("pt-BR");
   const filtered = exercises.filter(
     (e) =>
@@ -94,11 +99,7 @@ async function ExerciseLibrary({ searchParams }: { searchParams: Promise<Search>
             {g}
           </Chip>
         ))}
-        <Chip
-          href={buildHref({}, { arquivados: showArchived ? undefined : "1" })}
-          active={showArchived}
-          className="sm:ml-auto"
-        >
+        <Chip href={buildHref({}, { arquivados: showArchived ? undefined : "1" })} active={showArchived} className="sm:ml-auto">
           <Archive className="size-3.5" /> {showArchived ? "Ver ativos" : "Arquivados"}
         </Chip>
       </div>
@@ -129,57 +130,63 @@ async function ExerciseLibrary({ searchParams }: { searchParams: Promise<Search>
           }
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.map((e) => {
-            const videoId = getYouTubeId(e.video_url);
-            return (
-              <Link key={e.id} href={`/treinador/exercicios/${e.id}`}>
-                <Card className="flex h-full gap-3 p-3 transition-colors hover:border-zinc-300">
-                  <div className="relative flex aspect-video w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100">
-                    {videoId ? (
-                      <>
-                        <Image
-                          src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
-                          alt=""
-                          fill
-                          sizes="112px"
-                          className="object-cover"
-                        />
-                        <PlayCircle className="relative size-7 text-white drop-shadow" />
-                      </>
-                    ) : (
-                      <Dumbbell className="size-6 text-zinc-300" />
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-medium leading-snug">{e.name}</p>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <Badge>{e.muscle_group}</Badge>
-                      {e.is_archived && <Badge tone="warning">Arquivado</Badge>}
-                    </div>
-                    {e.execution_tips && <p className="mt-1 line-clamp-1 text-xs text-zinc-500">{e.execution_tips}</p>}
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
+        <div className="flex flex-col gap-6">
+          {groups
+            .map((g) => ({
+              g,
+              items: filtered.filter((e) => e.muscle_group === g),
+            }))
+            .filter((sec) => sec.items.length > 0)
+            .map(({ g, items }) => (
+              <section key={g} aria-labelledby={`grupo-${g}`}>
+                <h2 id={`grupo-${g}`} className="mb-2 flex items-baseline gap-2 text-sm font-semibold text-zinc-900">
+                  {g}
+                  <span className="text-xs font-normal text-zinc-500">{items.length}</span>
+                </h2>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {items.map((e) => {
+                    const videoId = getYouTubeId(e.video_url);
+                    return (
+                      <Link key={e.id} href={`/treinador/exercicios/${e.id}`}>
+                        <Card className="flex h-full gap-3 p-3 transition-colors hover:border-zinc-300">
+                          <div className="relative flex aspect-video w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-zinc-100">
+                            {videoId ? (
+                              <>
+                                <Image
+                                  src={`https://i.ytimg.com/vi/${videoId}/mqdefault.jpg`}
+                                  alt=""
+                                  fill
+                                  sizes="112px"
+                                  className="object-cover"
+                                />
+                                <PlayCircle className="relative size-7 text-white drop-shadow" />
+                              </>
+                            ) : (
+                              <Dumbbell className="size-6 text-zinc-300" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="line-clamp-2 font-medium leading-snug">{e.name}</p>
+                            <div className="mt-1 flex flex-wrap gap-1">
+                              <Badge>{e.muscle_group}</Badge>
+                              {e.is_archived && <Badge tone="warning">Arquivado</Badge>}
+                            </div>
+                            {e.execution_tips && <p className="mt-1 line-clamp-1 text-xs text-zinc-500">{e.execution_tips}</p>}
+                          </div>
+                        </Card>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </section>
+            ))}
         </div>
       )}
     </div>
   );
 }
 
-function Chip({
-  href,
-  active,
-  className,
-  children,
-}: {
-  href: string;
-  active: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) {
+function Chip({ href, active, className, children }: { href: string; active: boolean; className?: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
