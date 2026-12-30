@@ -2385,3 +2385,11 @@ begin
   return new;
 end;
 $$;
+
+-- =============================================================================
+-- Incorporado da migração 012 (link do Claude do treinador)
+-- =============================================================================
+alter table public.trainer_settings
+  add column if not exists claude_url text
+  check (claude_url is null or claude_url ~ '^https://claude\.ai/');
+comment on column public.trainer_settings.claude_url is 'Link da conversa ou Projeto do Claude onde o treinador monta as fichas (botão "Abrir o Claude").';

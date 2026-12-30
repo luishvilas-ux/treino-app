@@ -87,3 +87,17 @@ export async function importPlanFromClaude(_prev: ActionState, formData: FormDat
   const missing = saved.skipped.length ? `&faltou=${saved.skipped.length}` : "";
   redirect(`/treinador/fichas/${saved.planId}?ia=claude${missing}`);
 }
+
+/** Guarda o link da conversa/Projeto do Claude do treinador (só endereços claude.ai). */
+export async function saveClaudeUrl(url: string): Promise<{ ok: boolean; error?: string }> {
+  const { profile, supabase } = await requireTrainer();
+  const value = url.trim();
+  if (value && (!/^https:\/\/claude\.ai\//.test(value) || value.length > 300)) {
+    return { ok: false, error: "O link precisa começar com https://claude.ai/" };
+  }
+  const { error } = await supabase
+    .from("trainer_settings")
+    .upsert({ trainer_id: profile.id, claude_url: value || null }, { onConflict: "trainer_id" });
+  if (error) return { ok: false, error: "Não foi possível salvar o link agora." };
+  return { ok: true };
+}

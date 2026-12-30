@@ -539,9 +539,11 @@ export type Database = {
           reminder_days: number[];
           notifications_enabled: boolean;
           required_questions: string[];
+          claude_url: string | null;
           updated_at: string;
         };
         Insert: {
+          claude_url?: string | null;
           trainer_id: string;
           feedback_enabled?: boolean;
           feedback_lead_days?: number;

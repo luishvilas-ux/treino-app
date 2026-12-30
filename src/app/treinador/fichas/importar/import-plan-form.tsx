@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
 import { Check, ClipboardCopy, ClipboardPaste, ExternalLink } from "lucide-react";
 import { fieldValue } from "@/lib/action-state";
@@ -11,38 +11,9 @@ import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
-import { importPlanFromClaude } from "../import-actions";
+import { importPlanFromClaude, saveClaudeUrl } from "../import-actions";
 
 type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null };
-
-const PROJECT_KEY = "treino-app:claude-project-url";
-const subscribe = (cb: () => void) => {
-  window.addEventListener("storage", cb);
-  return () => window.removeEventListener("storage", cb);
-};
-/** Link do Projeto do Claude, guardado só neste aparelho. */
-function useProjectUrl() {
-  const url = useSyncExternalStore(
-    subscribe,
-    () => {
-      try {
-        return localStorage.getItem(PROJECT_KEY) ?? "";
-      } catch {
-        return "";
-      }
-    },
-    () => "",
-  );
-  const save = (v: string) => {
-    try {
-      localStorage.setItem(PROJECT_KEY, v);
-      window.dispatchEvent(new Event("storage"));
-    } catch {
-      /* sem armazenamento: o link só vale até recarregar */
-    }
-  };
-  return [url, save] as const;
-}
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
 
@@ -52,11 +23,13 @@ export function ImportPlanForm({
   students,
   library,
   questionnaires,
+  claudeUrl,
   defaultStudentId,
 }: {
   students: StudentOption[];
   library: string[];
   questionnaires: Record<string, QuestionnaireInfo>;
+  claudeUrl: string;
   defaultStudentId?: string;
 }) {
   const [state, formAction] = useFormAction(importPlanFromClaude);
@@ -68,7 +41,18 @@ export function ImportPlanForm({
   const [minutes, setMinutes] = useState(initialQ?.minutes ?? 60);
   const [extra, setExtra] = useState("");
   const [copied, setCopied] = useState(false);
-  const [projectUrl, setProjectUrl] = useProjectUrl();
+  const [projectUrl, setProjectUrl] = useState(claudeUrl);
+  const [urlMsg, setUrlMsg] = useState<string | null>(null);
+  const [, startSave] = useTransition();
+
+  // Guarda o link no banco (vale em qualquer aparelho) ao sair do campo.
+  function persistUrl() {
+    if (projectUrl.trim() === claudeUrl) return;
+    startSave(async () => {
+      const res = await saveClaudeUrl(projectUrl);
+      setUrlMsg(res.ok ? "Link salvo." : (res.error ?? "Não foi possível salvar."));
+    });
+  }
   const student = students.find((s) => s.id === studentId);
   const questionnaire = questionnaires[studentId];
 
@@ -225,18 +209,23 @@ export function ImportPlanForm({
         <Button type="button" variant="ghost" size="sm" onClick={copyPrompt} className="w-full">
           <ClipboardCopy /> Só copiar o pedido
         </Button>
-        <Field label="Link do seu Projeto no Claude (opcional)" htmlFor="project_url">
+        <Field label="Link da sua conversa ou Projeto no Claude" htmlFor="project_url">
           <Input
             id="project_url"
             type="url"
             inputMode="url"
             value={projectUrl}
-            onChange={(e) => setProjectUrl(e.target.value)}
-            placeholder="https://claude.ai/project/..."
+            onChange={(e) => {
+              setProjectUrl(e.target.value);
+              setUrlMsg(null);
+            }}
+            onBlur={persistUrl}
+            placeholder="https://claude.ai/chat/... ou /project/..."
           />
         </Field>
+        {urlMsg && <p className="text-xs text-zinc-600">{urlMsg}</p>}
         <p className="text-xs text-zinc-500">
-          Cole o link do Projeto onde estão seus livros: o botão abre direto nele e fica salvo neste aparelho. No Claude, cole o pedido e envie. Nome,
+          Cole o link da conversa ou Projeto onde estão seus livros: o botão abre direto nele e o link fica salvo na sua conta. No Claude, cole o pedido e envie. Nome,
           e-mail e telefone do aluno não vão no pedido.
         </p>
       </section>

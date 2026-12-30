@@ -29,9 +29,9 @@ export default function ImportPlanPage({ searchParams }: PageProps<"/treinador/f
 
 async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: string }> }) {
   const { aluno } = await searchParams;
-  const { supabase } = await requireTrainer();
+  const { supabase, profile } = await requireTrainer();
 
-  const [{ data: students }, { data: library }, { data: answered }] = await Promise.all([
+  const [{ data: students }, { data: library }, { data: answered }, { data: settings }] = await Promise.all([
     supabase
       .from("profiles")
       .select("id, full_name, is_active, goal, notes")
@@ -45,6 +45,7 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
       .select("id, student_id, kind, answers")
       .in("status", ["respondido", "usado"])
       .order("answered_at", { ascending: false }),
+    supabase.from("trainer_settings").select("claude_url").eq("trainer_id", profile.id).maybeSingle(),
   ]);
 
   // O mais recente de cada aluno.
@@ -83,6 +84,7 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
           students={students}
           library={(library ?? []).map((e) => e.name)}
           questionnaires={questionnaires}
+          claudeUrl={settings?.claude_url ?? ""}
           defaultStudentId={students.some((s) => s.id === aluno) ? aluno : undefined}
         />
       </CardContent>
