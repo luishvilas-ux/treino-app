@@ -39,12 +39,12 @@ async function ImportPlan({ searchParams }: { searchParams: Promise<{ aluno?: st
       .order("is_active", { ascending: false })
       .order("full_name"),
     supabase.from("exercises").select("name").eq("is_archived", false).order("name"),
-    // Questionários respondidos e ainda não usados (se a tabela não existe, vem vazio).
+    // Questionários respondidos (inclui os já usados, para poder refazer a ficha). Sem a tabela, vem vazio.
     supabase
       .from("student_questionnaires")
       .select("id, student_id, kind, answers")
-      .eq("status", "respondido")
-      .order("requested_at", { ascending: false }),
+      .in("status", ["respondido", "usado"])
+      .order("answered_at", { ascending: false }),
   ]);
 
   // O mais recente de cada aluno.

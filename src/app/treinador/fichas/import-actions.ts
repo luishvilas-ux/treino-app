@@ -73,14 +73,14 @@ export async function importPlanFromClaude(_prev: ActionState, formData: FormDat
   });
   if ("error" in saved) return { error: saved.error };
 
-  // Se a ficha partiu de um questionário respondido, marca como usado.
+  // Se a ficha partiu de um questionário, marca como usado e guarda qual ficha saiu dele.
   if (questionnaire_id && uuid.safeParse(questionnaire_id).success) {
     await supabase
       .from("student_questionnaires")
-      .update({ status: "usado" })
+      .update({ status: "usado", plan_id: saved.planId })
       .eq("id", questionnaire_id)
       .eq("student_id", student.id)
-      .eq("status", "respondido");
+      .in("status", ["respondido", "usado"]);
   }
 
   revalidatePath("/treinador", "layout");

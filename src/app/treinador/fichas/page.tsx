@@ -60,13 +60,29 @@ async function PlansList({ searchParams }: { searchParams: Promise<Search> }) {
   if (status === "ativas") query = query.eq("is_active", true);
   if (status === "inativas") query = query.eq("is_active", false);
 
-  const [{ data: plans }, { data: students }] = await Promise.all([
+  const [{ data: plans }, { data: students }, { count: inactiveCount }] = await Promise.all([
     query,
     supabase.from("profiles").select("id, full_name").eq("role", "student").order("full_name"),
+    status === "ativas"
+      ? supabase.from("workout_plans").select("id", { count: "exact", head: true }).eq("is_template", false).eq("is_active", false)
+      : Promise.resolve({ count: 0 }),
   ]);
 
   return (
     <div className="flex flex-col gap-4">
+      {!!inactiveCount && status === "ativas" && (
+        <Link
+          href={`/treinador/fichas?status=inativas${aluno ? `&aluno=${aluno}` : ""}`}
+          className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          <ClipboardList className="size-4 shrink-0" />
+          <span className="flex-1">
+            {plural(inactiveCount, "ficha inativa", "fichas inativas")} aguardando revisão (as geradas pela IA ou importadas do Claude ficam aqui até você ativar).
+          </span>
+          <ChevronRight className="size-4" />
+        </Link>
+      )}
+
       <form className="flex flex-col gap-2 sm:flex-row">
         <Select name="aluno" defaultValue={aluno} aria-label="Aluno" className="sm:max-w-xs">
           <option value="">Todos os alunos</option>

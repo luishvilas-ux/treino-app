@@ -768,6 +768,7 @@ export type Database = {
           answers: Record<string, string | string[]>;
           requested_at: string;
           answered_at: string | null;
+          plan_id: string | null;
         };
         Insert: {
           id?: string;
@@ -777,7 +778,7 @@ export type Database = {
           status?: "pendente" | "respondido" | "usado";
           answers?: Record<string, string | string[]>;
         };
-        Update: { status?: "pendente" | "respondido" | "usado"; answers?: Record<string, string | string[]> };
+        Update: { status?: "pendente" | "respondido" | "usado"; answers?: Record<string, string | string[]>; plan_id?: string | null };
         Relationships: [];
       };
       student_goals: {

@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { AlertTriangle, ClipboardPaste, Trash2 } from "lucide-react";
+import { AlertTriangle, ClipboardList, ClipboardPaste, RotateCcw, Trash2 } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -41,7 +41,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
 
   const { data: rows, error } = await supabase
     .from("student_questionnaires")
-    .select("id, kind, status, answers, requested_at, answered_at")
+    .select("id, kind, status, answers, requested_at, answered_at, plan_id")
     .eq("student_id", id)
     .order("requested_at", { ascending: false });
 
@@ -136,17 +136,29 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
                   )}
 
                   <div className="flex flex-wrap items-start gap-2">
-                    {q.status === "respondido" && (
+                    {q.plan_id && (
+                      <Link href={`/treinador/fichas/${q.plan_id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+                        <ClipboardList /> Ver a ficha criada
+                      </Link>
+                    )}
+                    {q.status !== "pendente" && (
                       <>
                         <Link href={`/treinador/fichas/importar?aluno=${id}`} className={buttonVariants({ size: "sm" })}>
-                          <ClipboardPaste /> Gerar ficha no Claude
+                          <ClipboardPaste /> {q.status === "usado" ? "Gerar outra ficha com estas respostas" : "Gerar ficha no Claude"}
                         </Link>
-                        <ActionForm action={markQuestionnaireUsed.bind(null, id, q.id)}>
+                        <ActionForm action={sendQuestionnaire.bind(null, id, q.kind)}>
                           <SubmitButton variant="outline" size="sm">
-                            Marcar como usado
+                            <RotateCcw /> Pedir para o aluno refazer
                           </SubmitButton>
                         </ActionForm>
                       </>
+                    )}
+                    {q.status === "respondido" && (
+                      <ActionForm action={markQuestionnaireUsed.bind(null, id, q.id)}>
+                        <SubmitButton variant="outline" size="sm">
+                          Marcar como usado
+                        </SubmitButton>
+                      </ActionForm>
                     )}
                     <ActionForm action={deleteQuestionnaire.bind(null, id, q.id)} confirm="Remover este questionário e as respostas?">
                       <Button type="submit" variant="ghost" size="sm" className="text-red-600">
