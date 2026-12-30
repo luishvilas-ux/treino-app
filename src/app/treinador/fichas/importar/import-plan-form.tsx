@@ -1,19 +1,48 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Check, ClipboardCopy, ClipboardPaste } from "lucide-react";
+import { Check, ClipboardCopy, ClipboardPaste, ExternalLink } from "lucide-react";
 import { fieldValue } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import { TECHNIQUE_CODES, TECHNIQUES } from "@/lib/techniques";
 import { IMPORT_EXAMPLE } from "@/lib/ai/import-plan";
 import { Button } from "@/components/ui/button";
-import { Field, Select, Textarea } from "@/components/ui/input";
+import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { FormMessage } from "@/components/ui/form-message";
 import { importPlanFromClaude } from "../import-actions";
 
 type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null };
+
+const PROJECT_KEY = "treino-app:claude-project-url";
+const subscribe = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
+};
+/** Link do Projeto do Claude, guardado só neste aparelho. */
+function useProjectUrl() {
+  const url = useSyncExternalStore(
+    subscribe,
+    () => {
+      try {
+        return localStorage.getItem(PROJECT_KEY) ?? "";
+      } catch {
+        return "";
+      }
+    },
+    () => "",
+  );
+  const save = (v: string) => {
+    try {
+      localStorage.setItem(PROJECT_KEY, v);
+      window.dispatchEvent(new Event("storage"));
+    } catch {
+      /* sem armazenamento: o link só vale até recarregar */
+    }
+  };
+  return [url, save] as const;
+}
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
 
@@ -39,6 +68,7 @@ export function ImportPlanForm({
   const [minutes, setMinutes] = useState(initialQ?.minutes ?? 60);
   const [extra, setExtra] = useState("");
   const [copied, setCopied] = useState(false);
+  const [projectUrl, setProjectUrl] = useProjectUrl();
   const student = students.find((s) => s.id === studentId);
   const questionnaire = questionnaires[studentId];
 
@@ -90,6 +120,20 @@ export function ImportPlanForm({
       await navigator.clipboard.writeText(prompt);
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  // Copia o pedido e abre o Claude (o seu Projeto, se você colou o link; senão uma conversa nova).
+  async function openInClaude() {
+    const target = /^https:\/\/claude\.ai\//.test(projectUrl.trim()) ? projectUrl.trim() : "https://claude.ai/new";
+    const copy = navigator.clipboard.writeText(prompt); // dentro do toque, para o navegador permitir
+    window.open(target, "_blank", "noopener,noreferrer");
+    try {
+      await copy;
+      setCopied(true);
+      setTimeout(() => setCopied(false), 4000);
     } catch {
       setCopied(false);
     }
@@ -175,11 +219,25 @@ export function ImportPlanForm({
           />
         </Field>
 
-        <Button type="button" variant="outline" onClick={copyPrompt} className="w-full">
-          {copied ? <Check /> : <ClipboardCopy />} {copied ? "Pedido copiado!" : "Copiar pedido"}
+        <Button type="button" onClick={openInClaude} className="w-full">
+          {copied ? <Check /> : <ExternalLink />} {copied ? "Pedido copiado! Cole no Claude" : "Copiar pedido e abrir o Claude"}
         </Button>
+        <Button type="button" variant="ghost" size="sm" onClick={copyPrompt} className="w-full">
+          <ClipboardCopy /> Só copiar o pedido
+        </Button>
+        <Field label="Link do seu Projeto no Claude (opcional)" htmlFor="project_url">
+          <Input
+            id="project_url"
+            type="url"
+            inputMode="url"
+            value={projectUrl}
+            onChange={(e) => setProjectUrl(e.target.value)}
+            placeholder="https://claude.ai/project/..."
+          />
+        </Field>
         <p className="text-xs text-zinc-500">
-          Abra uma conversa no Claude, anexe seus livros/estudos e cole o pedido. Nome, e-mail e telefone do aluno não vão no pedido.
+          Cole o link do Projeto onde estão seus livros: o botão abre direto nele e fica salvo neste aparelho. No Claude, cole o pedido e envie. Nome,
+          e-mail e telefone do aluno não vão no pedido.
         </p>
       </section>
 
