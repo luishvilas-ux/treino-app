@@ -23,7 +23,7 @@ export const metadata: Metadata = { title: "Montar ficha" };
 export default function PlanPage({ params, searchParams }: PageProps<"/treinador/fichas/[id]">) {
   return (
     <Suspense fallback={<ListSkeleton rows={6} />}>
-      <PlanLoader params={params} searchParams={searchParams as Promise<{ copiada?: string; ia?: string }>} />
+      <PlanLoader params={params} searchParams={searchParams as Promise<{ copiada?: string; ia?: string; faltou?: string }>} />
     </Suspense>
   );
 }
@@ -33,9 +33,9 @@ async function PlanLoader({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ copiada?: string; ia?: string; usar?: string; aluno?: string }>;
+  searchParams: Promise<{ copiada?: string; ia?: string; faltou?: string; usar?: string; aluno?: string }>;
 }) {
-  const [{ id }, { copiada, ia, usar, aluno }] = await Promise.all([params, searchParams]);
+  const [{ id }, { copiada, ia, faltou, usar, aluno }] = await Promise.all([params, searchParams]);
   const { supabase, profile } = await requireTrainer();
 
   const [{ data: plan }, { data: library }, { data: students }, { count: doneCount }] = await Promise.all([
@@ -139,7 +139,11 @@ async function PlanLoader({
           <FormMessage
             state={{
               success:
-                "Ficha gerada pela IA! Ela está inativa: revise exercícios, séries e cargas, ajuste o que quiser e ative quando estiver pronta.",
+                (ia === "claude"
+                  ? "Ficha importada do Claude! "
+                  : "Ficha gerada pela IA! ") +
+                "Ela está inativa: revise exercícios, séries e cargas, ajuste o que quiser e ative quando estiver pronta." +
+                (faltou ? ` Atenção: ${faltou} exercício(s) não estavam na biblioteca e ficaram de fora.` : ""),
             }}
           />
         )}

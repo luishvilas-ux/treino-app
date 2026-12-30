@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import type { Metadata } from "next";
-import { ChevronRight, ClipboardList, LayoutTemplate, Plus, Sparkles } from "lucide-react";
+import { ChevronRight, ClipboardList, ClipboardPaste, LayoutTemplate, Plus, Sparkles } from "lucide-react";
 import { requireTrainer } from "@/lib/dal";
 import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
@@ -25,6 +25,9 @@ export default function PlansPage({ searchParams }: PageProps<"/treinador/fichas
           <>
             <Link href="/treinador/fichas?status=modelos" className={buttonVariants({ variant: "outline" })}>
               <LayoutTemplate /> Modelos
+            </Link>
+            <Link href="/treinador/fichas/importar" className={buttonVariants({ variant: "outline" })}>
+              <ClipboardPaste /> Importar do Claude
             </Link>
             <Link href="/treinador/fichas/ia" className={buttonVariants({ variant: "outline" })}>
               <Sparkles /> Gerar com IA

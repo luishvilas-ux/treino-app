@@ -1,0 +1,192 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Check, ClipboardCopy, ClipboardPaste } from "lucide-react";
+import { fieldValue } from "@/lib/action-state";
+import { useFormAction } from "@/lib/use-form-action";
+import { TECHNIQUE_CODES, TECHNIQUES } from "@/lib/techniques";
+import { IMPORT_EXAMPLE } from "@/lib/ai/import-plan";
+import { Button } from "@/components/ui/button";
+import { Field, Select, Textarea } from "@/components/ui/input";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { FormMessage } from "@/components/ui/form-message";
+import { importPlanFromClaude } from "../import-actions";
+
+type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null };
+
+const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
+
+export function ImportPlanForm({
+  students,
+  library,
+  defaultStudentId,
+}: {
+  students: StudentOption[];
+  library: string[];
+  defaultStudentId?: string;
+}) {
+  const [state, formAction] = useFormAction(importPlanFromClaude);
+  const fe = state.fieldErrors ?? {};
+  const [studentId, setStudentId] = useState(fieldValue(state, "student_id", defaultStudentId));
+  const [sessions, setSessions] = useState(3);
+  const [level, setLevel] = useState<keyof typeof LEVELS>("intermediario");
+  const [minutes, setMinutes] = useState(60);
+  const [extra, setExtra] = useState("");
+  const [copied, setCopied] = useState(false);
+  const student = students.find((s) => s.id === studentId);
+
+  // O pedido nunca leva nome, e-mail ou telefone do aluno.
+  const prompt = useMemo(() => {
+    const lines = [
+      `Monte uma ficha de musculação com exatamente ${sessions} ${sessions === 1 ? "sessão" : "sessões"} (dias de treino diferentes).`,
+      "Use como base os materiais (livros e estudos) que anexei nesta conversa e cite no campo \"description\" a lógica de progressão adotada.",
+      "",
+      "ALUNO",
+      `- Objetivo: ${student?.goal || "não informado"}`,
+      `- Observações / restrições de saúde: ${student?.notes || "nenhuma"}`,
+      `- Nível: ${LEVELS[level]}`,
+      `- Tempo por treino: cerca de ${minutes} minutos`,
+    ];
+    if (extra.trim()) lines.push("", "INSTRUÇÕES ADICIONAIS", extra.trim());
+    lines.push(
+      "",
+      "BIBLIOTECA DE EXERCÍCIOS (prefira estes, com o nome exatamente igual; se faltar algum importante, pode incluir um novo com nome comum em academias brasileiras)",
+      library.length ? library.map((n) => `- ${n}`).join("\n") : "(vazia)",
+      "",
+      "REGRAS",
+      "- Português do Brasil. Respeite as restrições de saúde e explique adaptações em \"notes\".",
+      "- Exercícios multiarticulares antes dos isolados; volume compatível com nível e tempo.",
+      "- Séries de 1 a 10, repetições de 1 a 50, descanso de 0 a 300 segundos. Sem carga em kg.",
+      "- \"technique\" é opcional (null para série tradicional). Códigos possíveis: " +
+        TECHNIQUE_CODES.map((c) => `${c} (${TECHNIQUES[c].label})`).join(", ") +
+        ". biset/triset/serie_gigante vão só no primeiro exercício do grupo.",
+      "- \"muscle_group\" deve ser um de: Peito, Costas, Ombros, Bíceps, Tríceps, Antebraço, Abdômen, Lombar, Quadríceps, Posteriores de coxa, Glúteos, Adutores, Panturrilhas, Corpo inteiro.",
+      "",
+      "FORMATO DE RESPOSTA: responda SOMENTE com um JSON válido (sem comentários), neste formato:",
+      IMPORT_EXAMPLE,
+    );
+    return lines.join("\n");
+  }, [student, sessions, level, minutes, extra, library]);
+
+  async function copyPrompt() {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      setCopied(false);
+    }
+  }
+
+  return (
+    <form action={formAction} className="flex flex-col gap-6" noValidate>
+      <FormMessage state={state.error ? state : undefined} />
+
+      <section className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+          <span className="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">1</span>
+          Copie o pedido para o Claude
+        </h2>
+
+        <Field label="Aluno" htmlFor="student_id" error={fe.student_id}>
+          <Select id="student_id" name="student_id" value={studentId} onChange={(e) => setStudentId(e.target.value)} required>
+            <option value="" disabled>
+              Selecione o aluno
+            </option>
+            {students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.full_name}
+                {!s.is_active ? " (inativo)" : ""}
+              </option>
+            ))}
+          </Select>
+        </Field>
+
+        <div className="grid grid-cols-3 gap-3">
+          <Field label="Sessões" htmlFor="sessions">
+            <Select id="sessions" value={sessions} onChange={(e) => setSessions(Number(e.target.value))}>
+              {[1, 2, 3, 4, 5, 6].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Nível" htmlFor="level">
+            <Select id="level" value={level} onChange={(e) => setLevel(e.target.value as keyof typeof LEVELS)}>
+              {Object.entries(LEVELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Minutos" htmlFor="minutes">
+            <Select id="minutes" value={minutes} onChange={(e) => setMinutes(Number(e.target.value))}>
+              {[30, 45, 60, 75, 90].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <Field label="Instruções adicionais (opcional)" htmlFor="extra">
+          <Textarea
+            id="extra"
+            rows={2}
+            value={extra}
+            onChange={(e) => setExtra(e.target.value)}
+            placeholder="Ex.: divisão ABC, seguir o método do livro X, incluir abdômen em todos os treinos."
+          />
+        </Field>
+
+        <Button type="button" variant="outline" onClick={copyPrompt} className="w-full">
+          {copied ? <Check /> : <ClipboardCopy />} {copied ? "Pedido copiado!" : "Copiar pedido"}
+        </Button>
+        <p className="text-xs text-zinc-500">
+          Abra uma conversa no Claude, anexe seus livros/estudos e cole o pedido. Nome, e-mail e telefone do aluno não vão no pedido.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-4">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-zinc-900">
+          <span className="flex size-6 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white">2</span>
+          Cole aqui a resposta do Claude
+        </h2>
+        <Field label="Ficha (JSON)" htmlFor="plan_json" error={fe.plan_json}>
+          <Textarea
+            id="plan_json"
+            name="plan_json"
+            rows={8}
+            required
+            defaultValue={fieldValue(state, "plan_json", "")}
+            placeholder='{ "plan_name": "...", "sessions": [ ... ] }'
+            className="font-mono text-xs"
+          />
+        </Field>
+
+        <label className="flex items-start gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="allow_new"
+            defaultChecked={state.values ? state.values.allow_new === "on" : true}
+            className="mt-0.5 size-4 accent-brand-600"
+          />
+          <span>
+            Criar exercícios que não estão na biblioteca
+            <span className="block text-xs text-zinc-500">Os novos entram sem vídeo; você completa depois.</span>
+          </span>
+        </label>
+
+        <SubmitButton size="lg" className="w-full" pendingText="Importando...">
+          <ClipboardPaste /> Importar para revisão
+        </SubmitButton>
+        <p className="text-center text-xs text-zinc-500">
+          A ficha é criada inativa. Você revisa e ajusta no app antes de liberar ao aluno.
+        </p>
+      </section>
+    </form>
+  );
+}
