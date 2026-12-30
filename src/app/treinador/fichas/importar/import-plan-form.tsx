@@ -7,6 +7,7 @@ import { fieldValue } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import { TECHNIQUE_CODES, TECHNIQUES } from "@/lib/techniques";
 import { IMPORT_EXAMPLE } from "@/lib/ai/import-plan";
+import { MUSCLE_GROUPS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -91,7 +92,7 @@ export function ImportPlanForm({
       "- \"technique\" é opcional (null para série tradicional). Códigos possíveis: " +
         TECHNIQUE_CODES.map((c) => `${c} (${TECHNIQUES[c].label})`).join(", ") +
         ". biset/triset/serie_gigante vão só no primeiro exercício do grupo.",
-      "- \"muscle_group\" deve ser um de: Peito, Costas, Ombros, Bíceps, Tríceps, Antebraço, Abdômen, Lombar, Quadríceps, Posteriores de coxa, Glúteos, Adutores, Panturrilhas, Corpo inteiro.",
+      `- "muscle_group" deve ser um de: ${MUSCLE_GROUPS.join(", ")}.`,
       "",
       "FORMATO DE RESPOSTA: responda SOMENTE com um JSON válido (sem comentários), neste formato:",
       IMPORT_EXAMPLE,
