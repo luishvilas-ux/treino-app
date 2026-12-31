@@ -868,19 +868,22 @@ function FinishModal({
   );
 }
 
-/** Convite para ativar notificações (aviso do fim do descanso fora do app). Some para sempre ao fechar. */
+/** Convite para ativar notificações (aviso do fim do descanso fora do app). Volta no próximo treino enquanto o aparelho não estiver inscrito. */
 function RestNotificationHint() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => {
+    // Mostra enquanto este aparelho NÃO estiver inscrito para receber avisos (permissão sozinha não basta).
+    (async () => {
       try {
-        const supported = typeof Notification !== "undefined" && "serviceWorker" in navigator;
-        setShow(supported && Notification.permission !== "granted" && !localStorage.getItem("dica-descanso-fechada"));
+        const supported = typeof Notification !== "undefined" && "serviceWorker" in navigator && "PushManager" in window;
+        if (!supported || sessionStorage.getItem("dica-descanso-fechada")) return;
+        const reg = await navigator.serviceWorker.getRegistration();
+        const sub = await reg?.pushManager.getSubscription();
+        setShow(Notification.permission !== "granted" || !sub);
       } catch {
         setShow(false);
       }
-    }, 0);
-    return () => clearTimeout(t);
+    })();
   }, []);
   if (!show) return null;
   return (
@@ -897,7 +900,7 @@ function RestNotificationHint() {
         type="button"
         aria-label="Fechar dica"
         onClick={() => {
-          localStorage.setItem("dica-descanso-fechada", "1");
+          sessionStorage.setItem("dica-descanso-fechada", "1");
           setShow(false);
         }}
         className="-m-1 rounded p-1 text-sky-700 hover:bg-sky-100"
