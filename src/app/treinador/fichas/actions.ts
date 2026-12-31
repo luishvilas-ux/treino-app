@@ -128,6 +128,11 @@ export async function setPlanActive(planId: string, active: boolean): Promise<Ac
   return { success: active ? "Ficha ativada: o aluno já pode vê-la." : "Ficha desativada: o aluno não a vê mais." };
 }
 
+/** Versão para formulário de um clique ("Ativar agora" na tela de revisão). */
+export async function activatePlan(planId: string, _prev: ActionState, _formData: FormData): Promise<ActionState> {
+  return setPlanActive(planId, true);
+}
+
 export async function deletePlan(planId: string): Promise<ActionState> {
   const { profile, supabase } = await requireTrainer();
   const { data, error } = await supabase.from("workout_plans").delete().eq("id", planId).select("student_id");

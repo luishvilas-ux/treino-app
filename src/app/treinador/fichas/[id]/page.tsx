@@ -16,6 +16,7 @@ import { NextCyclePanel } from "@/components/feedback/next-cycle-panel";
 import { ActionForm } from "@/components/ui/action-form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { requestFeedback } from "@/app/treinador/feedbacks/actions";
+import { activatePlan } from "../actions";
 import { MessageSquareHeart } from "lucide-react";
 
 export const metadata: Metadata = { title: "Montar ficha" };
@@ -162,6 +163,17 @@ async function PlanLoader({
         )}
 
         {student && !plan.is_template && <NextCyclePanel db={supabase} studentId={student.id} currentPlanId={plan.id} />}
+
+        {student && !plan.is_template && !plan.is_active && (
+          <ActionForm
+            action={activatePlan.bind(null, plan.id)}
+            confirm="Ativar esta ficha? O aluno passa a vê-la no app."
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-brand-200 bg-brand-50 p-3 print:hidden"
+          >
+            <p className="flex-1 text-sm text-brand-900">Ficha em rascunho: o aluno ainda não a vê. Confira os exercícios abaixo e, estando certo, libere.</p>
+            <SubmitButton size="sm">Ativar ficha agora</SubmitButton>
+          </ActionForm>
+        )}
 
         {student && !plan.is_template && plan.is_active && (
           <ActionForm action={requestFeedback.bind(null, plan.id)} className="flex flex-wrap items-center gap-2 print:hidden">

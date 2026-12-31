@@ -6,7 +6,7 @@ import { Check, ClipboardCopy, ClipboardPaste, ExternalLink } from "lucide-react
 import { fieldValue } from "@/lib/action-state";
 import { useFormAction } from "@/lib/use-form-action";
 import { TECHNIQUE_CODES, TECHNIQUES } from "@/lib/techniques";
-import { IMPORT_EXAMPLE } from "@/lib/ai/import-plan";
+import { IMPORT_EXAMPLE, ImportedPlan, extractJson } from "@/lib/ai/import-plan";
 import { MUSCLE_GROUPS } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Field, Input, Select, Textarea } from "@/components/ui/input";
@@ -17,6 +17,45 @@ import { importPlanFromClaude, saveClaudeUrl } from "../import-actions";
 type StudentOption = { id: string; full_name: string; is_active: boolean; goal: string | null; notes: string | null; isSelf?: boolean };
 
 const LEVELS = { iniciante: "Iniciante", intermediario: "Intermediário", avancado: "Avançado" } as const;
+
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .trim()
+    .toLowerCase();
+
+type Preview = { ok: false; error: string } | { ok: true; sessions: { name: string; count: number }[]; total: number; unknown: string[] };
+
+/** Confere a resposta colada antes de enviar: formato, contagem e nomes que não estão na biblioteca. */
+function previewPlan(text: string, library: string[]): Preview | null {
+  if (!text.trim()) return null;
+  let raw: unknown;
+  try {
+    raw = extractJson(text);
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof SyntaxError ? "O JSON está incompleto ou com erro. Copie a resposta inteira do Claude." : (e as Error).message,
+    };
+  }
+  const parsed = ImportedPlan.safeParse(raw);
+  if (!parsed.success) {
+    const i = parsed.error.issues[0];
+    return { ok: false, error: `${i.path.join(" › ") || "ficha"}: ${i.message}` };
+  }
+  const known = new Set(library.map(norm));
+  const unknown = new Set<string>();
+  let total = 0;
+  const sessions = parsed.data.sessions.map((sess, n) => {
+    for (const ex of sess.exercises) {
+      total++;
+      if (!known.has(norm(ex.name))) unknown.add(ex.name);
+    }
+    return { name: sess.name || `Treino ${n + 1}`, count: sess.exercises.length };
+  });
+  return { ok: true, sessions, total, unknown: [...unknown] };
+}
 
 export type QuestionnaireInfo = { id: string; label: string; text: string; sessions: number | null; minutes: number | null };
 
@@ -45,6 +84,8 @@ export function ImportPlanForm({
   const [projectUrl, setProjectUrl] = useState(claudeUrl);
   const [urlMsg, setUrlMsg] = useState<string | null>(null);
   const [, startSave] = useTransition();
+  const [json, setJson] = useState(fieldValue(state, "plan_json", ""));
+  const preview = useMemo(() => previewPlan(json, library), [json, library]);
 
   // Guarda o link no banco (vale em qualquer aparelho) ao sair do campo.
   function persistUrl() {
@@ -68,7 +109,7 @@ export function ImportPlanForm({
   const prompt = useMemo(() => {
     const lines = [
       `Monte uma ficha de musculação com exatamente ${sessions} ${sessions === 1 ? "sessão" : "sessões"} (dias de treino diferentes).`,
-      "Use como base os materiais (livros e estudos) que anexei nesta conversa e cite no campo \"description\" a lógica de progressão adotada.",
+      'Use como base os materiais (livros e estudos) que anexei nesta conversa e cite no campo "description" a lógica de progressão adotada.',
       "",
       "ALUNO",
       `- Objetivo: ${student?.goal || "não informado"}`,
@@ -86,10 +127,10 @@ export function ImportPlanForm({
       library.length ? library.map((n) => `- ${n}`).join("\n") : "(vazia)",
       "",
       "REGRAS",
-      "- Português do Brasil. Respeite as restrições de saúde e explique adaptações em \"notes\".",
+      '- Português do Brasil. Respeite as restrições de saúde e explique adaptações em "notes".',
       "- Exercícios multiarticulares antes dos isolados; volume compatível com nível e tempo.",
       "- Séries de 1 a 10, repetições de 1 a 50, descanso de 0 a 300 segundos. Sem carga em kg.",
-      "- \"technique\" é opcional (null para série tradicional). Códigos possíveis: " +
+      '- "technique" é opcional (null para série tradicional). Códigos possíveis: ' +
         TECHNIQUE_CODES.map((c) => `${c} (${TECHNIQUES[c].label})`).join(", ") +
         ". biset/triset/serie_gigante vão só no primeiro exercício do grupo.",
       `- "muscle_group" deve ser um de: ${MUSCLE_GROUPS.join(", ")}.`,
@@ -156,7 +197,9 @@ export function ImportPlanForm({
         ) : (
           student &&
           (student.isSelf ? (
-            <p className="text-xs text-zinc-500">Para você, descreva objetivo, lesões e rotina em &quot;Instruções adicionais&quot; abaixo.</p>
+            <p className="text-xs text-zinc-500">
+              Para você, descreva objetivo, lesões e rotina em &quot;Instruções adicionais&quot; abaixo.
+            </p>
           ) : (
             <p className="text-xs text-zinc-500">
               Este aluno não tem questionário respondido.{" "}
@@ -229,8 +272,8 @@ export function ImportPlanForm({
         </Field>
         {urlMsg && <p className="text-xs text-zinc-600">{urlMsg}</p>}
         <p className="text-xs text-zinc-500">
-          Cole o link da conversa ou Projeto onde estão seus livros: o botão abre direto nele e o link fica salvo na sua conta. No Claude, cole o pedido e envie. Nome,
-          e-mail e telefone do aluno não vão no pedido.
+          Cole o link da conversa ou Projeto onde estão seus livros: o botão abre direto nele e o link fica salvo na sua conta. No Claude,
+          cole o pedido e envie. Nome, e-mail e telefone do aluno não vão no pedido.
         </p>
       </section>
 
@@ -245,11 +288,32 @@ export function ImportPlanForm({
             name="plan_json"
             rows={8}
             required
-            defaultValue={fieldValue(state, "plan_json", "")}
+            value={json}
+            onChange={(e) => setJson(e.target.value)}
             placeholder='{ "plan_name": "...", "sessions": [ ... ] }'
             className="font-mono text-xs"
           />
         </Field>
+
+        {preview &&
+          (preview.ok ? (
+            <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-900">
+              <p className="font-medium">
+                Ficha lida: {preview.sessions.length} {preview.sessions.length === 1 ? "sessão" : "sessões"}, {preview.total} exercícios.
+              </p>
+              <p className="text-xs">{preview.sessions.map((x) => `${x.name} (${x.count})`).join(" · ")}</p>
+              {preview.unknown.length > 0 ? (
+                <p className="mt-1 text-xs text-amber-800">
+                  Fora da biblioteca ({preview.unknown.length}): {preview.unknown.join(", ")}. Serão criados se a opção abaixo estiver
+                  marcada.
+                </p>
+              ) : (
+                <p className="mt-1 text-xs">Todos os exercícios estão na sua biblioteca.</p>
+              )}
+            </div>
+          ) : (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{preview.error}</p>
+          ))}
 
         <label className="flex items-start gap-2 text-sm">
           <input
