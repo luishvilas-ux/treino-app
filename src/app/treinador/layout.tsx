@@ -5,6 +5,7 @@ import { TrainerNav, TrainerNavStatic } from "@/components/trainer/nav";
 import { UserMenu } from "@/components/trainer/user-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { UnreadBadge } from "@/components/notifications/inbox";
+import { ModeSwitch } from "@/components/mode-switch";
 
 /** Bolinha de avisos não lidos no menu (carrega à parte para não atrasar a página). */
 function Badge() {
@@ -15,13 +16,13 @@ function Badge() {
   );
 }
 
-function Brand() {
+function Brand({ iconOnly = false }: { iconOnly?: boolean }) {
   return (
     <Link href="/treinador" className="flex items-center gap-2.5 font-bold tracking-tight text-zinc-900">
       <span className="flex size-8 items-center justify-center rounded-lg bg-brand-600 text-white">
         <Dumbbell className="size-4.5" />
       </span>
-      Treino App
+      <span className={iconOnly ? "sr-only" : undefined}>Treino App</span>
     </Link>
   );
 }
@@ -33,6 +34,9 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 print:!hidden flex-col border-r border-zinc-200 bg-surface md:flex">
         <div className="flex h-16 items-center px-5">
           <Brand />
+        </div>
+        <div className="px-3 pb-2">
+          <ModeSwitch className="w-full [&>a]:flex-1 [&>a]:text-center" />
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Menu principal">
           <Suspense fallback={<TrainerNavStatic variant="sidebar" />}>
@@ -49,7 +53,8 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
       <div className="flex min-w-0 flex-1 flex-col md:pl-64 print:pl-0">
         {/* Topo (celular) */}
         <header className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between border-b border-zinc-200 bg-surface/90 px-4 backdrop-blur md:hidden">
-          <Brand />
+          <Brand iconOnly />
+          <ModeSwitch />
           <Suspense fallback={<Skeleton className="h-8 w-16" />}>
             <UserMenu compact />
           </Suspense>
