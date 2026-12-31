@@ -36,7 +36,9 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
           <Brand />
         </div>
         <div className="px-3 pb-2">
-          <ModeSwitch className="w-full [&>a]:flex-1 [&>a]:text-center" />
+          <Suspense fallback={<Skeleton className="h-9 w-full" />}>
+            <ModeSwitch className="w-full [&>a]:flex-1 [&>a]:text-center" />
+          </Suspense>
         </div>
         <nav className="flex-1 overflow-y-auto px-3 py-2" aria-label="Menu principal">
           <Suspense fallback={<TrainerNavStatic variant="sidebar" />}>
@@ -54,7 +56,9 @@ export default function TrainerLayout({ children }: LayoutProps<"/treinador">) {
         {/* Topo (celular) */}
         <header className="sticky top-0 z-20 flex h-14 print:hidden items-center justify-between border-b border-zinc-200 bg-surface/90 px-4 backdrop-blur md:hidden">
           <Brand iconOnly />
-          <ModeSwitch />
+          <Suspense fallback={<Skeleton className="h-9 w-36" />}>
+            <ModeSwitch />
+          </Suspense>
           <Suspense fallback={<Skeleton className="h-8 w-16" />}>
             <UserMenu compact />
           </Suspense>
