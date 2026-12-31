@@ -154,8 +154,12 @@ async function closeRestNotifications() {
 }
 
 /**
- * Descanso com o app em segundo plano: ao sair do app, mostra "termina às HH:MM" e pede
- * ao servidor um aviso no fim do descanso. Ao voltar, cancela o aviso e limpa a notificação.
+ * Descanso com o app em segundo plano.
+ * - Ao começar o descanso (app aberto) já pede ao servidor o aviso do fim: não depende de o app
+ *   conseguir falar com o servidor depois de a tela apagar. Se o app estiver visível no fim, o
+ *   service worker ignora o aviso (o cronômetro já apita).
+ * - Ao sair do app, mostra "termina às HH:MM" na tela de bloqueio.
+ * - Pular o descanso, somar tempo ou sair da tela cancela o aviso anterior.
  * Só funciona com as notificações do app ativadas neste aparelho.
  */
 function useRestNotifications(rest: Rest | null, nextLabel: () => string, logId: string) {
@@ -165,17 +169,45 @@ function useRestNotifications(rest: Rest | null, nextLabel: () => string, logId:
     restRef.current = rest;
     nextRef.current = nextLabel;
   });
+
+  // Agenda o aviso do fim assim que o descanso começa (ou muda o horário de término).
+  const restId = rest?.id;
+  const endsAt = rest?.endsAt;
   useEffect(() => {
-    let scheduled: string | null = null;
-    let hideCount = 0;
+    if (!restId || !endsAt || endsAt - Date.now() < 3000) return;
+    const id = `${restId}-${endsAt}`;
+    const next = nextRef.current();
+    const label = restRef.current?.label ?? "";
+    fetch("/api/descanso", {
+      method: "POST",
+      keepalive: true,
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        id,
+        endsAt,
+        title: "Descanso acabou! 💪",
+        body: next ? `Próxima: ${next}` : `Volte para o treino: ${label}`,
+        url: `/aluno/registro/${logId}`,
+      }),
+    }).catch(() => {});
+    return () => {
+      fetch("/api/descanso", {
+        method: "POST",
+        keepalive: true,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ cancel: id }),
+      }).catch(() => {});
+    };
+  }, [restId, endsAt, logId]);
+
+  // Mostra "termina às HH:MM" quando o app vai para segundo plano; limpa ao voltar.
+  useEffect(() => {
     const onChange = async () => {
       const r = restRef.current;
       if (document.visibilityState === "hidden") {
         if (!r || r.endsAt - Date.now() < 3000) return;
         if (typeof Notification === "undefined" || Notification.permission !== "granted") return;
         const next = nextRef.current();
-        const id = `${r.id}-${++hideCount}`;
-        scheduled = id;
         try {
           const reg = await navigator.serviceWorker?.getRegistration();
           await reg?.showNotification(`Descanso · ${r.label}`, {
@@ -189,30 +221,8 @@ function useRestNotifications(rest: Rest | null, nextLabel: () => string, logId:
         } catch {
           // sem suporte
         }
-        fetch("/api/descanso", {
-          method: "POST",
-          keepalive: true,
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            id,
-            endsAt: r.endsAt,
-            title: "Descanso acabou! 💪",
-            body: next ? `Próxima: ${next}` : `Volte para o treino: ${r.label}`,
-            url: `/aluno/registro/${logId}`,
-          }),
-        }).catch(() => {});
       } else {
         closeRestNotifications();
-        if (scheduled) {
-          const id = scheduled;
-          scheduled = null;
-          fetch("/api/descanso", {
-            method: "POST",
-            keepalive: true,
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ cancel: id }),
-          }).catch(() => {});
-        }
       }
     };
     document.addEventListener("visibilitychange", onChange);
